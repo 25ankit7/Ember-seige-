@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ember Siege</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#171a33;color:#f4f1ff;font-family:"Trebuchet MS",sans-serif;touch-action:none;user-select:none}
+canvas{position:fixed;top:0;display:block}
+#pad{display:none;position:fixed;background:#0f1126}
+#stick,#knob{position:absolute;border-radius:50%}
+#stick{width:120px;height:120px;border:3px solid #ffc247;background:#252a52}
+#knob{width:54px;height:54px;left:33px;top:33px;background:#ffc247}
+#swap{position:absolute;top:8px;width:auto;padding:8px 12px}
+#pauseBtn{display:none;position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;background:#252a52dd}
+#ui{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.menu-card{width:min(440px,94%);padding:22px 16px;border:1px solid #ffc24788;border-radius:18px;background:linear-gradient(160deg,#30345f,#171a33);box-shadow:0 18px 60px #0008}
+.menu-card h1{font-size:clamp(30px,8vw,48px);letter-spacing:2px;color:#ffc247;text-shadow:0 3px 20px #ff8b3155}
+.menu-card p{line-height:1.5;color:#d8d5eb}
+.menu-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#ui{z-index:2;position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;padding:12px;overflow:auto;background:#171a33e6;text-align:center}
+h1,p{margin:4px}
+button{width:min(320px,90%);min-height:46px;padding:12px 16px;border:1px solid #ffc24788;border-radius:12px;background:linear-gradient(180deg,#343a70,#222747);color:inherit;font:700 15px/1.2 "Trebuchet MS",sans-serif;letter-spacing:.3px;cursor:pointer;box-shadow:0 5px 16px #0004;transition:transform .12s,border-color .12s,filter .12s}
+button:active{transform:scale(.98);filter:brightness(1.15)}
+button.go{background:linear-gradient(180deg,#ffd36d,#ffad2f);border-color:#ffe19b;color:#20172a;font-weight:900;box-shadow:0 5px 20px #ffad2f33}
+button:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(.5)}
+#ui{gap:12px;background:radial-gradient(ellipse at 50% 35%,#34345fdc,#111426f5 75%);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.menu-card{width:min(440px,92vw);box-sizing:border-box;padding:clamp(20px,5vw,30px) 20px;border:1px solid #ffc24799;border-radius:22px;background:linear-gradient(155deg,#30365fee 0%,#1b203fee 58%,#171a33f5 100%);box-shadow:0 22px 70px #0009,inset 0 1px #ffffff18}
+.menu-card h1{margin:0 0 10px;font-size:clamp(30px,8vw,46px);letter-spacing:2px;color:#ffd06a;text-shadow:0 3px 22px #ff8b3155}
+.menu-card h2{margin:8px 0;color:#fff0c2;font-size:clamp(24px,6vw,34px)}
+.menu-card p{margin:8px 0;line-height:1.55;color:#d8dcef;font-size:14px}
+.upgrade-card{width:min(560px,94vw);padding:20px 14px}
+.upgrade-card h1{font-size:clamp(27px,7vw,38px)}
+#ui button{max-width:440px}
+#ui button:not(.go){border-color:#6874a8}
+#ui button b{display:block;color:#ffe09a;font-size:16px;margin-bottom:5px}
+#pauseBtn{border:1px solid #ffd36d;background:linear-gradient(145deg,#343a70ee,#171a33ee);box-shadow:0 5px 18px #0008}
+#pad{background:linear-gradient(90deg,#111426bb,#11142655);touch-action:none}
+#pad.gyro #stick,#pad.gyro #swap{display:none!important}
+#pad.gyro #fieldInfo{width:calc(100% - 20px);max-width:230px}
+#stick{border:2px solid #ffd36dcc;background:radial-gradient(circle,#343a70cc,#171a33cc);box-shadow:0 5px 22px #0006}
+#knob{background:linear-gradient(145deg,#ffe09a,#ffad2f);box-shadow:0 3px 12px #0007}
+#fieldInfo{position:absolute;right:10px;top:12px;width:calc(100% - 154px);max-width:210px;min-width:110px;padding:9px 10px;border:1px solid #ffffff35;border-radius:12px;background:linear-gradient(145deg,#252b50eF,#101629eF);box-shadow:0 5px 18px #0007;color:#f5f2ff;font-size:11px;line-height:1.5;letter-spacing:.3px;pointer-events:none}
+#fieldInfo b{display:block;color:#ffd36d;font-size:10px;letter-spacing:1px;margin-bottom:3px}
+@media(orientation:portrait){#fieldInfo{top:14px;left:10px;right:auto;width:calc(50% - 85px);min-width:92px;max-width:145px}}
+
+@media(max-height:560px){.menu-card{padding:12px 16px}.menu-card p{font-size:12px;margin:5px 0}button{min-height:40px;padding:9px 12px}}
+
+#toast{position:fixed;z-index:4;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translate(-50%,-12px);opacity:0;pointer-events:none;padding:10px 16px;border:1px solid #ffc247aa;border-radius:999px;background:#171a33ee;color:#ffe09a;font-weight:900;letter-spacing:1px;box-shadow:0 8px 30px #0008;transition:opacity .2s,transform .2s;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.menu-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}
+.menu-stat{padding:9px 5px;border:1px solid #ffffff18;border-radius:11px;background:#0d1128aa}
+.menu-stat strong{display:block;color:#ffd06a;font-size:19px}.menu-stat span{font-size:10px;color:#bfc8e6;letter-spacing:1px}
+button:focus-visible{outline:3px solid #5ef2c2;outline-offset:3px}
+.menu-kicker{color:#75f0cb!important;font-weight:900!important;letter-spacing:3px!important;font-size:11px!important}
+.brand-mark{width:62px;height:62px;margin:0 auto 10px;border-radius:19px;display:grid;place-items:center;font-size:30px;color:#25172a;background:radial-gradient(circle at 35% 25%,#fff0ad,#ffb33e 55%,#b84c25);box-shadow:0 0 34px #ff9b3d66, inset 0 2px 5px #fff9;transform:rotate(-8deg)}
+.menu-card h1{letter-spacing:3px!important;text-shadow:0 2px 0 #8b482c,0 0 25px #ff9c3d66!important}
+.menu-tagline{color:#ffe7b0!important;font-size:13px!important;letter-spacing:1.2px}
+.menu-divider{height:1px;background:linear-gradient(90deg,transparent,#ffd36d66,transparent);margin:13px 0}
+.menu-foot{font-size:10px!important;color:#aeb8d6!important;letter-spacing:1px}
+@keyframes emberPulse{0%,100%{box-shadow:0 0 24px #ff9b3d44}50%{box-shadow:0 0 42px #ff9b3daa}}
+.brand-mark{animation:emberPulse 2.8s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.brand-mark{animation:none}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style></head><body><canvas id="c"></canvas><div id="pad"><div id="fieldInfo"><b>FIELD INTEL</b>Preparing arena…</div><div id="stick"><div id="knob"></div></div><button id="swap">Swap side</button></div><button id="pauseBtn" aria-label="Pause game">Ⅱ</button><div id="ui"></div><div id="toast" aria-live="polite"></div>
+<script>
+const ADS=false; // Basic Launch: false. Full Launch: true.
+const LB_KEY=''; // leaderboard encryption key from the Developer Portal (invited games only)
+async function submit(score){
+  if(!LB_KEY||!sdk)return;
+  try{
+    const alg={name:'AES-GCM',iv:crypto.getRandomValues(new Uint8Array(12))};
+    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(LB_KEY),c=>c.charCodeAt(0)),alg,false,['encrypt']);
+    const enc=new Uint8Array(await crypto.subtle.encrypt(alg,key,new TextEncoder().encode(String(score))));
+    sdk.user.submitScore({encryptedScore:btoa(String.fromCharCode(...alg.iv,...enc)),score});
+  }catch(e){console.warn('Score not sent',e)}
+}
+const points=()=>(t|0)*10+kills;
+const C=document.getElementById('c'),g=C.getContext('2d'),ui=document.getElementById('ui');
+const pad=document.getElementById('pad'),stick=document.getElementById('stick'),knob=document.getElementById('knob'),swap=document.getElementById('swap'),pauseBtn=document.getElementById('pauseBtn'),toastEl=document.getElementById('toast'),TOUCH=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window)||navigator.maxTouchPoints>0;
+let sdk=null,W,H,S,state,P,E,B,F,G,t,kills,pressure,calm,spawnT,bossT,bosses,revived,paid,playing=false,adMute=false,soundOn=true,drag=null,keys={},ac,particles=[],floaters=[],bossAlert=0,screenFlash=0,settings={shake:true,damageNumbers:true},controlMode='joystick',gyroRaw={beta:0,gamma:0},gyroZero={beta:0,gamma:0},gyroMove={x:0,y:0},gyroTarget={x:0,y:0},gyroReady=false,gyroEventSeen=false,gyroSensitivity=1.25,gyroLastEvent=0;
+let save={best:0,embers:0,dmg:0,hp:0,spd:0};
+let obstacles=[],trail=[],lastRealm=-1,infoTick=0,bossPhase=false,bossSpawned=false,bossDefeated=false;
+const MAX_ENEMIES=12; // Hard cap across every stage, including the guardian.
+const R=Math.random,D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const REALMS=[
+ {name:'ASHEN RUINS',sub:'The fallen kingdom stirs',bg:'#171a33',grid:'#ffffff0a',glow:'#ff9b4540',accent:'#ff9b45',boss:'CINDER COLOSSUS',motif:'ruins'},
+ {name:'FROSTBITE HOLLOW',sub:'The cold remembers',bg:'#10263a',grid:'#b8eaff12',glow:'#69d8ff38',accent:'#69d8ff',boss:'GLACIAL WARDEN',motif:'frost'},
+ {name:'VERDANT WILDS',sub:'The forest is hungry',bg:'#102b24',grid:'#a7ffb012',glow:'#65e58a38',accent:'#65e58a',boss:'THORNHEART BEAST',motif:'wild'},
+ {name:'CRIMSON CITADEL',sub:'War drums call',bg:'#321824',grid:'#ffb0a512',glow:'#ff536a38',accent:'#ff536a',boss:'BLOODFORGED TYRANT',motif:'citadel'},
+ {name:'VOID SANCTUM',sub:'Beyond the last light',bg:'#19132f',grid:'#c6a4ff14',glow:'#a77aff40',accent:'#b68cff',boss:'THE NULL EMPEROR',motif:'void'},
+ {name:'SKYBREAK SPIRES',sub:'The storm has learned your name',bg:'#102638',grid:'#9beaff18',glow:'#35d9ff42',accent:'#43e6ff',boss:'TEMPEST ARCHON',motif:'storm'},
+ {name:'INFERNAL ENGINE',sub:'A world forged to grind heroes down',bg:'#321b16',grid:'#ffb05b18',glow:'#ff612f42',accent:'#ff793f',boss:'THE IRON MAELSTROM',motif:'gear'},
+ {name:'DROWNED ABYSS',sub:'The deep rises to claim the living',bg:'#082b35',grid:'#70e9e018',glow:'#21c8c842',accent:'#35e0d0',boss:'LEVIATHAN PRIME',motif:'abyss'},
+ {name:'MIRROR FRACTURE',sub:'Every reflection wants your place',bg:'#291b3c',grid:'#f3b8ff18',glow:'#db78ff42',accent:'#e18aff',boss:'THE REFLECTION KING',motif:'mirror'},
+ {name:'STARFALL CORE',sub:'The final world is coming apart',bg:'#17152d',grid:'#fff0a818',glow:'#ffcf5a45',accent:'#ffd45e',boss:'THE NOVA DEVOURER',motif:'star'}
+];
+const STAGE_GOALS=[18,22,26,30,34,38,42,46,50,54].map(kills=>({kills}));
+const FRONTIER_INTEL=[
+ {tag:'THE SKY IS A WEAPON',detail:'Lightning spokes rotate across the arena while thunder strikes mark the ground. Keep moving between the charged lanes.'},
+ {tag:'THE WORLD IS A MACHINE',detail:'Gear-mines arm in sequence and crushing walls sweep through the arena. Read the timing and find the safe gaps.'},
+ {tag:'THE OCEAN HAS NO FLOOR',detail:'Tidal walls surge across the battlefield from alternating directions. Cross the gaps before the next wave arrives.'},
+ {tag:'YOUR REFLECTION HUNTS YOU',detail:'The guardian feints toward mirrored positions, then cuts across the arena with spectral beams. Never trust the first movement.'},
+ {tag:'THE UNIVERSE IS COLLAPSING',detail:'A constellation of starfall zones surrounds a growing singularity while sweeping beams close in. Survive the cosmic storm.'}
+];
+const BOSS_NAMES=REALMS.map(r=>r.boss);
+const bossName=stage=>BOSS_NAMES[Math.max(0,Math.min(9,stage-1))];
+const realmOf=stage=>Math.max(0,Math.min(9,stage-1));
+
+function gameplay(on){if(on===playing)return;playing=on;try{on?sdk.game.gameplayStart():sdk.game.gameplayStop()}catch(e){}}
+function store(){try{(sdk?sdk.data:localStorage).setItem('ember',JSON.stringify(save))}catch(e){}}
+function load(){try{const raw=JSON.parse((sdk?sdk.data:localStorage).getItem('ember')||'{}');if(raw&&typeof raw==='object'){for(const k of ['best','embers','dmg','hp','spd'])if(Number.isFinite(+raw[k]))save[k]=Math.max(0,Math.min(k==='best'||k==='embers'?1e9:10,+raw[k]));if(typeof raw.right==='boolean')save.right=raw.right}}catch(e){}}
+function toast(message){toastEl.textContent=message;toastEl.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>toastEl.classList.remove('show'),1500)}
+function burst(x,y,color,count=10,power=150){const allowed=Math.max(0,Math.min(count,150-particles.length));for(let i=0;i<allowed;i++){const a=R()*Math.PI*2,v=power*(.35+R()*.65);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.25+R()*.45,max:.7,r:1.5+R()*3,c:color})}}
+function floatText(x,y,value,color='#ffe09a'){if(settings.damageNumbers&&floaters.length<36)floaters.push({x,y,value:String(value),color,life:.75})}
+function beep(f,d=.06){try{if(!soundOn||adMute||(sdk&&sdk.game.settings.muteAudio)||!ac)return;const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.setValueAtTime(.04,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function soundPhrase(notes,type='sine',gap=.09){try{if(!soundOn||adMute||(sdk&&sdk.game.settings.muteAudio)||!ac)return;const start=ac.currentTime;notes.forEach((n,i)=>{const o=ac.createOscillator(),v=ac.createGain(),at=start+i*gap;o.type=type;o.frequency.setValueAtTime(n,at);v.gain.setValueAtTime(.0001,at);v.gain.linearRampToValueAtTime(.045,at+.018);v.gain.exponentialRampToValueAtTime(.0001,at+.19);o.connect(v).connect(ac.destination);o.start(at);o.stop(at+.2)})}catch(e){}}
+function stageSound(stage){const phrases=[[330,440,554,660],[440,554,740,880],[294,392,494,587],[220,330,440,659],[196,294,440,784]];soundPhrase(phrases[(Math.max(1,stage)-1)%5],'triangle',.12)}
+function upgradeSound(name,rare=false){let h=0;for(let i=0;i<name.length;i++)h=(h+name.charCodeAt(i)*(i+3))%5;const base=rare?520:390;const patterns=[[1,1.25,1.5],[1,1.5,2],[1,1.2,1.8],[1,1.33,1.66],[1,1.5,1.25]][h];soundPhrase(patterns.map(v=>Math.round(base*v)),rare?'triangle':'sine',rare?.105:.075)}
+function wake(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}}
+function ad(type,done,fail=done){
+  if(!ADS||!sdk)return fail();
+  ui.innerHTML='<p>Loading…</p>';
+  const end=f=>()=>{adMute=false;f()};
+  try{sdk.ad.requestAd(type,{adStarted:()=>adMute=true,adFinished:end(done),adError:end(fail)})}catch(e){fail()}
+}
+function size(){
+  const d=Math.min(devicePixelRatio||1,2),tall=innerHeight>=innerWidth,right=save.right;
+  const side=TOUCH&&!tall?150:0,under=TOUCH&&tall?170:0,cw=innerWidth-side,ch=innerHeight-under;
+  C.style.left=(right?0:side)+'px';C.style.width=cw+'px';C.style.height=ch+'px';C.width=cw*d;C.height=ch*d;
+  S=Math.min(cw,ch)/600;W=cw/S;H=ch/S;g.setTransform(d*S,0,0,d*S,0,0);
+  if(!TOUCH)return;
+  Object.assign(pad.style,{display:'block',top:(tall?ch:0)+'px',bottom:'0',left:(tall||!right?0:cw)+'px',width:(tall?innerWidth:side)+'px'});
+  Object.assign(stick.style,{left:tall?'calc(50% - 63px)':'12px',top:tall?'14px':'calc(50% - 63px)'});
+  Object.assign(swap.style,{display:tall?'none':'block',left:'12px'});
+}
+function screen(html,buttons){
+  ui.innerHTML=html;ui.style.display='flex';ui.style.pointerEvents='none';drag=null;keys={};
+  for(const [label,fn,cls,off] of buttons){const b=document.createElement('button');b.innerHTML=label;b.className=cls||'';b.disabled=!!off;b.onclick=fn;ui.append(b)}
+  setTimeout(()=>ui.style.pointerEvents='auto',400); // stops accidental taps
+}
+function resume(){ui.style.display='none';state='play';pauseBtn.style.display='block';gameplay(true)}
+function showTitle(){gameplay(false);state='menu';pauseBtn.style.display='none';screen('<div class="menu-card"><div class="brand-mark">✦</div><p class="menu-kicker">A FANTASY SURVIVAL EXPERIENCE</p><h1>EMBER SIEGE</h1><p class="menu-tagline">FIGHT THE DARK. MASTER THE FLAME.</p><div class="menu-divider"></div><div class="menu-stats"><div class="menu-stat"><strong>'+save.best+'s</strong><span>BEST RUN</span></div><div class="menu-stat"><strong>10</strong><span>STAGES</span></div><div class="menu-stat"><strong>10</strong><span>GUARDIANS</span></div></div><p>Survive controlled enemy waves, collect embers, evolve your hero and defeat all ten guardians.</p><p class="menu-foot">AUTO ATTACK · HERO UPGRADES · EPIC BOSS BATTLES</p></div>',[['START ADVENTURE',showBriefing,'go'],['VIEW ALL 10 STAGES & BOSSES',showStageGuide],['HOW TO PLAY',showHowTo],['SETTINGS',showSettings],['SOUND: '+(soundOn?'ON':'OFF'),()=>{soundOn=!soundOn;showTitle()}],['CREDITS',showCredits]]);}
+function showStageGuide(){state='stageguide';const rows=STAGE_GOALS.map((g,i)=>{const stage=i+1,realm=REALMS[realmOf(stage)],frontier=stage>5?FRONTIER_INTEL[stage-6]:null;return '<div style="text-align:left;padding:11px 12px;margin:8px 0;border:1px solid '+realm.accent+'77;border-radius:12px;background:linear-gradient(120deg,'+realm.bg+',#0d1128dd)"><b style="color:'+realm.accent+';font-size:13px">STAGE '+stage+' · '+realm.name+'</b><div style="font-size:13px;color:#fff0c2;margin-top:5px">Guardian: <b>'+bossName(stage)+'</b></div><div style="font-size:11px;color:#c5cce0;margin-top:3px">Defeat '+g.kills+' enemies, then face the guardian.</div>'+(frontier?'<div style="font-size:11px;color:'+realm.accent+';font-weight:900;letter-spacing:1px;margin-top:7px">'+frontier.tag+'</div><div style="font-size:11px;color:#e2e6f4;margin-top:3px">'+frontier.detail+'</div>':'')+'</div>'}).join('');screen('<div class="menu-card" style="max-height:65vh;overflow-y:auto"><p class="menu-kicker">THE COMPLETE CAMPAIGN</p><h1>10 STAGES</h1><p>Stages 1–5 build your skills. Stages 6–10 are a wild new frontier: storm arenas, lethal machinery, tidal walls, mirror tricks and a collapsing cosmic battlefield. Each has a different guardian and attack pattern.</p>'+rows+'</div>',[['BACK TO TITLE',showTitle,'go']]);}
+function showBriefing(){state='briefing';screen('<div class="menu-card"><p class="menu-kicker">MISSION BRIEFING</p><h1>READY, HERO?</h1><h2>ASHEN RUINS</h2><p>Your journey begins in the Ashen Ruins. Defeat the required enemy waves, then face the Cinder Colossus.</p><div class="menu-divider"></div><p><b>Objective:</b> Survive, collect embers and defeat the realm guardian.</p><p><b>Combat:</b> Your hero automatically targets nearby enemies.</p><p><b>Tip:</b> Keep moving. Watch boss warning zones and dodge before they strike.</p></div>',[['ENTER THE ARENA',()=>{wake();start();state='play';pauseBtn.style.display='block';gameplay(true)},'go'],['BACK TO TITLE',showTitle]]);}
+function showHowTo(){state='howto';screen('<div class="menu-card"><p class="menu-kicker">FIELD GUIDE</p><h1>HOW TO PLAY</h1><p><b>MOVE:</b> Desktop WASD / arrow keys or drag. On mobile choose joystick or enable gyro in Settings and tilt your phone like steering a car.</p><p><b>ATTACK:</b> Your hero automatically fires at nearby enemies.</p><p><b>COLLECT:</b> Gather green embers to gain XP and choose a power-up.</p><p><b>EVOLVE:</b> Rare elite upgrades are limited: none in Stage 1, up to 3 in Stage 2, and up to 4 per stage from Stage 3 onward. Choose one from the offered options.</p><p><b>PROGRESS:</b> Clear the enemy target and defeat each guardian to unlock the next realm.</p><p><b>DODGE:</b> Move away from marked boss attack areas before they activate.</p></div>',[['BACK TO TITLE',showTitle,'go']]);}
+function showCredits(){state='credits';screen('<div class="menu-card"><p class="menu-kicker">THE MAKING OF THE ARENA</p><h1>CREDITS</h1><p><b>EMBER SIEGE</b></p><p>An original HTML5 fantasy survival arena game.</p><p>Designed and developed through iterative game design and AI-assisted coding.</p><div class="menu-divider"></div><p class="menu-foot">THANK YOU FOR PLAYING</p></div>',[['BACK TO TITLE',showTitle,'go']]);}
+async function enableGyro(){
+  try{
+    if(!('DeviceOrientationEvent' in window) && !('DeviceMotionEvent' in window)){toast('THIS BROWSER DOES NOT EXPOSE MOTION SENSORS');return}
+    if(!window.isSecureContext){toast('GYRO NEEDS HTTPS — OPEN THE HTTPS GAME LINK');return}
+    // iOS requires permission requests to happen directly inside this button gesture.
+    const permissionRequests=[];
+    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function') permissionRequests.push(DeviceOrientationEvent.requestPermission());
+    if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function') permissionRequests.push(DeviceMotionEvent.requestPermission());
+    if(permissionRequests.length){
+      const results=await Promise.all(permissionRequests);
+      if(results.some(v=>v!=='granted')){toast('MOTION ACCESS WAS NOT GRANTED — CHECK SITE PERMISSIONS');return;}
+    }
+    controlMode='gyro';gyroReady=false;gyroEventSeen=false;gyroLastEvent=0;gyroMove={x:0,y:0};gyroTarget={x:0,y:0};
+    pad.classList.add('gyro');showSettings();toast('GYRO REQUESTED · KEEP PHONE LEVEL, THEN TILT');
+    setTimeout(()=>{if(controlMode!=='gyro')return;if(!gyroEventSeen){toast('NO MOTION DATA. IF EMBEDDED, OPEN GAME DIRECTLY IN CHROME');}},8000);
+  }catch(err){console.warn('Gyro activation failed',err);toast('GYRO REQUEST FAILED: '+(err&&err.message?err.message:'CHECK BROWSER PERMISSIONS'));}
+}
+function recalibrateGyro(){if(!gyroEventSeen){toast('WAIT FOR SENSOR DATA FIRST');return}gyroReady=false;gyroMove={x:0,y:0};gyroTarget={x:0,y:0};toast('HOLD PHONE IN YOUR NEUTRAL POSITION');}
+function setGyroSensitivity(value){gyroSensitivity=value;showSettings();toast('GYRO SENSITIVITY: '+(value<.9?'LOW':value>1.4?'HIGH':'MEDIUM'));}
+function useJoystick(){controlMode='joystick';gyroMove={x:0,y:0};gyroTarget={x:0,y:0};pad.classList.remove('gyro');showSettings();toast('JOYSTICK CONTROLS ENABLED')}
+function showSettings(){state='settings';const sensName=gyroSensitivity<.9?'LOW':gyroSensitivity>1.4?'HIGH':'MEDIUM';screen('<div class="menu-card"><p style="color:#75f0cb;font-weight:bold;letter-spacing:2px">PREFERENCES</p><h1>SETTINGS</h1><p>Choose how to steer your hero on mobile.</p><p><b>Current controls:</b> '+(controlMode==='gyro'?'GYROSCOPE':'JOYSTICK')+'</p><p>Gyro: tilt left/right and forward/back. Hold still to stop. Movement is smoothed to reduce shaking.</p><p><b>Gyro sensitivity:</b> '+sensName+'</p><p>Sound: <b>'+ (soundOn?'ON':'OFF')+'</b></p><p>Screen shake: <b>'+(settings.shake?'ON':'OFF')+'</b></p><p>Damage numbers: <b>'+(settings.damageNumbers?'ON':'OFF')+'</b></p></div>',[['ENABLE GYRO CONTROLS',enableGyro,controlMode==='gyro'?'go':''],['USE JOYSTICK CONTROLS',useJoystick,controlMode==='joystick'?'go':''],['SENSITIVITY: LOW',()=>setGyroSensitivity(.7),gyroSensitivity===.7?'go':''],['SENSITIVITY: MEDIUM',()=>setGyroSensitivity(1.25),gyroSensitivity===1.25?'go':''],['SENSITIVITY: HIGH',()=>setGyroSensitivity(1.8),gyroSensitivity===1.8?'go':''],...(controlMode==='gyro'?[['RECALIBRATE GYRO',recalibrateGyro,'']]:[]),['SOUND: '+(soundOn?'ON':'OFF'),()=>{soundOn=!soundOn;showSettings()}],['SCREEN SHAKE: '+(settings.shake?'ON':'OFF'),()=>{settings.shake=!settings.shake;showSettings()}],['DAMAGE NUMBERS: '+(settings.damageNumbers?'ON':'OFF'),()=>{settings.damageNumbers=!settings.damageNumbers;showSettings()}],['BACK TO MENU',showTitle,'go']]);}
+function pauseGame(){if(state!=='play')return;state='pause';gameplay(false);pauseBtn.style.display='none';screen('<div class="menu-card"><p style="color:#75f0cb;font-weight:bold;letter-spacing:2px">EMBER SIEGE</p><h1>PAUSED</h1><p>Catch your breath. Your run is safely paused.</p><p><b>Survival:</b> '+(t|0)+'s &nbsp; · &nbsp; <b>Level:</b> '+P.lvl+' &nbsp; · &nbsp; <b>KOs:</b> '+kills+'</p></div>',[['RESUME RUN',resume,'go'],['RESTART RUN',()=>{start();state='play';gameplay(true);pauseBtn.style.display='block'}],['MAIN MENU',showTitle]]);}
+function start(){
+  particles=[];floaters=[];bossAlert=0;screenFlash=0;
+  P={x:W/2,y:H/2,max:100+save.hp*15,spd:190+save.spd*8,dmg:10+save.dmg*2,rate:.42,cd:0,multi:1,pierce:0,magnet:75,regen:0,inv:0,lvl:1,powerRank:0,xp:0,need:5,stageStarted:0,stageKills:0,shotStyle:0,laser:false,laserDps:0,crit:0,orbit:false,eliteDrops:0,rareDropsThisStage:0};P.hp=P.max;
+  E=[];B=[];F=[];G=[];trail=[];t=0;kills=0;pressure=1;calm=0;spawnT=0;bossT=0;bosses=0;bossPhase=false;bossSpawned=false;bossDefeated=false;revived=false;paid=0;state='ready';ui.style.display='none';lastRealm=-1;makeObstacles(0);
+}
+const UP=[
+['Hotter shots','+30% damage',()=>P.dmg*=1.3],
+['Quick hands','Fire 18% faster',()=>P.rate*=.85],
+['Split flame','+1 shot',()=>P.multi++],
+['Piercing','Shots pass through 1 more foe',()=>P.pierce++],
+['Fleet foot','+10% speed',()=>P.spd*=1.1],
+['Long reach','+50% pickup range',()=>P.magnet*=1.5],
+['Kindle','Heal 1.5 HP each second',()=>P.regen+=1.5],
+['Thick wick','+25 max HP, heal 40',()=>{P.max+=25;P.hp=Math.min(P.max,P.hp+40)}],
+['Ember burst','Bullets deal +20% damage',()=>P.dmg*=1.2],
+['Rapid core','Fire 15% faster',()=>P.rate*=.85],
+['Twin orbit','Add a second side shot',()=>P.multi++],
+['Keen focus','Critical chance +8%',()=>P.crit=Math.min(.5,(P.crit||0)+.08)],
+['Prism rounds','Change to piercing crystal shots',()=>P.shotStyle=1],
+['Wildfire','Bullets leave a burning trail',()=>P.shotStyle=2],
+['Guardian shell','Gain 15% damage resistance',()=>P.resist=Math.min(.45,(P.resist||0)+.15)],
+['Heavy calibre','Bullets grow larger and deal +15% damage',()=>{P.dmg*=1.15;P.heavy=true}],
+['Ricochet core','Shots gain one extra pierce and travel faster',()=>{P.pierce++;P.bulletSpeed=(P.bulletSpeed||480)+45}],
+['Battle focus','Critical chance +6% and +8% fire rate',()=>{P.crit=Math.min(.6,(P.crit||0)+.06);P.rate*=.92}],
+['Vital spark','Restore 25 HP and gain +10 maximum HP',()=>{P.max+=10;P.hp=Math.min(P.max,P.hp+25)}],
+['Field medic','Instantly restore 35% of missing health',()=>{P.hp=Math.min(P.max,P.hp+(P.max-P.hp)*.35)}],
+['Heartstone','Gain +20 maximum HP and restore 30 HP',()=>{P.max+=20;P.hp=Math.min(P.max,P.hp+30)}],
+['Regeneration surge','Regenerate an extra 2.5 HP every second',()=>{P.regen+=2.5}],
+['Second wind','If below 40% health, restore 30 HP; otherwise restore 15 HP',()=>{P.hp=Math.min(P.max,P.hp+(P.hp<P.max*.4?30:15))}],
+['Wide volley','Add two angled side projectiles',()=>{P.multi=Math.min(7,P.multi+2)}]];
+function powerUp(){
+  P.xp-=P.need;P.powerRank++;P.need=Math.floor(P.need*1.25)+3;gameplay(false);state='powerup';soundPhrase([660,880,990],'sine',.08);
+  const picks=[...UP].sort(()=>Math.random()-.5).slice(0,4);
+  const cards=picks.map((u,i)=>['<b>'+u[0]+'</b>'+u[1],()=>{u[2]();P.hp=Math.min(P.max,P.hp+10);toast('POWER UP: '+u[0].toUpperCase());upgradeSound(u[0]);resume();if(P.xp>=P.need&&state==='play')powerUp();},i===0?'go':'']);
+  screen('<div class="menu-card upgrade-card"><p style="color:#5ef2c2;font-weight:900;letter-spacing:3px">POWER-UP AVAILABLE</p><h1>CHOOSE YOUR POWER</h1><p>Power rank '+P.powerRank+' · Stage '+P.lvl+' remains unchanged</p><p>Choose one upgrade to strengthen your hero.</p></div>',cards);
+}
+function rarePowerUp(){
+  gameplay(false);state='rareup';soundPhrase([523,659,784,1047],'triangle',.1);
+  const rare=[
+    ['ARC LASER','A focused energy beam burns the nearest enemy over time.',()=>{P.laser=true;P.laserDps+=34}],
+    ['PRISM CANNON','Shots split into three bright crystal bolts.',()=>{P.shotStyle=1;P.multi+=2;P.dmg*=1.12}],
+    ['NOVA ROUNDS','Bullets become explosive glowing bursts.',()=>{P.shotStyle=2;P.dmg*=1.35}],
+    ['VOID ORBIT','Two orbiting energy blades damage nearby enemies.',()=>{P.orbit=true}],
+    ['OVERCHARGE','Attack speed +35% and damage +25%.',()=>{P.rate*=.65;P.dmg*=1.25}],
+    ['PHOENIX CORE','Restore 45% health and gain +35 max HP.',()=>{P.max+=35;P.hp=Math.min(P.max,P.hp+P.max*.45)}],
+    ['STARFORGE ROUNDS','Massive star-shaped shots with +40% damage.',()=>{P.shotStyle=3;P.dmg*=1.4;P.heavy=true}],
+    ['AEGIS HEART','Gain +60 max HP and 25% damage resistance.',()=>{P.max+=60;P.hp=Math.min(P.max,P.hp+60);P.resist=Math.min(.65,(P.resist||0)+.25)}],
+    ['STORM ARRAY','Fire two extra bolts and gain +20% attack speed.',()=>{P.multi=Math.min(8,P.multi+2);P.rate*=.8}]
+  ];
+  const picks=[...rare].sort(()=>Math.random()-.5).slice(0,4);
+  screen('<div class="menu-card upgrade-card"><p style="color:#ffd36b;font-weight:900;letter-spacing:3px">✦ RARE ELITE DROP ✦</p><h1>SPECIAL POWER</h1><p>You defeated an elite enemy. Choose ONE of these four special upgrades. Rare drops are limited in each stage.</p></div>',picks.map((u,i)=>['<b>'+u[0]+'</b>'+u[1],()=>{u[2]();upgradeSound(u[0],true);toast('RARE POWER: '+u[0]);resume()},i===0?'go':'']));
+}
+function advanceStage(){
+  if(P.lvl>=10)return;
+  P.lvl++;P.stageStarted=t;P.stageKills=0;P.rareDropsThisStage=0;bossPhase=false;bossSpawned=false;bossDefeated=false;spawnT=1;gameplay(false);state='stage';bossAlert=0;screenFlash=.65;E=[];F=[];B=[];
+  burst(P.x,P.y,REALMS[realmOf(P.lvl)].accent,55,280);stageSound(P.lvl);
+  const goal=STAGE_GOALS[P.lvl-1];
+  screen('<div class="menu-card"><p style="color:'+REALMS[realmOf(P.lvl)].accent+';font-weight:900;letter-spacing:3px">STAGE CLEARED</p><h1>STAGE '+P.lvl+'</h1><h2>'+REALMS[realmOf(P.lvl)].name+'</h2><p>'+REALMS[realmOf(P.lvl)].sub+'</p><p>'+(P.lvl>5?FRONTIER_INTEL[P.lvl-6].tag+' · '+FRONTIER_INTEL[P.lvl-6].detail:'New enemies and realm-specific obstacles await.')+'</p><p><b>Guardian:</b> '+bossName(P.lvl)+'</p><p><b>Next challenge:</b> defeat '+goal.kills+' enemies, then clear the realm guardian boss.</p></div>',[['ENTER NEXT STAGE',resume,'go']]);
+}
+
+function winGame(){
+  state='victory';gameplay(false);pauseBtn.style.display='none';
+  const total=(t/5|0)+(kills/10|0);save.embers+=total-paid;paid=total;save.best=Math.max(save.best,t|0);store();submit(points());
+  screen('<div class="menu-card"><p style="color:#ffd06a;font-weight:900;letter-spacing:3px">ALL REALMS RESTORED</p><h1>VICTORY!</h1><h2>THE ETERNAL NULL FALLS</h2><p>You conquered all ten stages and defeated every guardian.</p><p><b>Survival:</b> '+(t|0)+' seconds · <b>Eliminations:</b> '+kills+'</p><p><b>Power rank:</b> '+P.powerRank+' · <b>Score:</b> '+points().toLocaleString()+'</p></div>',[['PLAY AGAIN',()=>{start();state='play';gameplay(true);pauseBtn.style.display='block'},'go'],['MAIN MENU',showTitle]]);
+}
+
+function over(note=''){
+  const list=[['PLAY AGAIN',()=>ad('midgame',()=>{start();state='play';gameplay(true);pauseBtn.style.display='block'}),'go'],['MAIN MENU',showTitle]];
+  if(ADS&&!revived)list.unshift(['Watch ad to revive',()=>ad('rewarded',()=>{revived=true;P.hp=P.max*.6;P.inv=2;F=[];E=E.filter(e=>e.boss);resume()},()=>over('No ad available right now.')),'go']);
+  pauseBtn.style.display='none';screen('<div class="menu-card"><p style="color:#ffbd68;font-weight:bold;letter-spacing:2px">THE FLAMES FADE</p><h1>RUN ENDED</h1><h2>'+points().toLocaleString()+'</h2><p style="color:#ffe09a;font-weight:bold">FINAL SCORE</p><p>You survived <b>'+(t|0)+' seconds</b> and defeated <b>'+kills+'</b> enemies.</p><p>Reached <b>'+REALMS[realmOf(P.lvl)].name+'</b> · Stage <b>'+P.lvl+'</b> · Power rank <b>'+P.powerRank+'</b></p><p>Personal best: <b>'+save.best+'s</b> &nbsp; · &nbsp; Embers: <b>'+save.embers+'</b></p><p>'+note+'</p></div>',list);
+}
+
+function die(){
+  state='over';gameplay(false);beep(90,.6);
+  const total=(t/5|0)+(kills/10|0);save.embers+=total-paid;paid=total;save.best=Math.max(save.best,t|0);store();submit(points());over();
+}
+function hurt(n){
+  if(P.inv>0||state!='play')return;
+  n*=1-(P.resist||0);P.hp-=n;P.inv=.55;calm=0;pressure=Math.max(.8,pressure-.08);screenFlash=.18;burst(P.x,P.y,'#ff647b',12,180);floatText(P.x,P.y-22,'-'+Math.ceil(n),'#ff8290');beep(140,.15);
+  if(P.hp<=0)die();
+}
+const TYPES=[ // radius, hp, speed, damage, sides, colour, xp
+[13,20,78,11,0,'#ff5d73',1],[10,13,145,9,3,'#ff9f5d',1],[24,95,50,24,4,'#e0489b',4],[15,36,62,10,4,'#a98bff',2]];
+function spawn(k,boss){
+  const realm=realmOf(P.lvl),theme=REALMS[realm];
+  const base=[[13,20,78,11,0,'#ff5d73',1],[10,13,145,9,3,'#ff9f5d',1],[24,95,50,24,4,'#e0489b',4],[15,36,62,10,4,'#a98bff',2]][k];
+  const palettes=[['#ff5d73','#ff9f5d','#e0489b','#a98bff'],['#8be6ff','#c5f3ff','#5b9de8','#9ba9ff'],['#83e58a','#c0e86c','#42b88a','#b6a66b'],['#ff536a','#ff914d','#c02f62','#d47a94'],['#b68cff','#7d67e8','#e36cff','#7861b8'],['#43e6ff','#b5f6ff','#368dcb','#83baff'],['#ff793f','#ffbd4b','#c43e2e','#a85c35'],['#35e0d0','#5ba8d8','#8af4e5','#397f9b'],['#e18aff','#f5c4ff','#9c63d7','#ff78bb'],['#ffd45e','#fff0a6','#ff9d43','#a98cff']];
+  const [r,hp,spd,dmg,n,,xp]=base,c=palettes[realm][k];
+  const bossScale=[1,1.32,1.72,1.85,1.99,2.12,2.25,2.38,2.52,2.68][realm]*(1+(P.lvl-1)*.045);const h=boss?900*bossScale*pressure:hp*(1+t/70)*pressure*(1+realm*.115)*(1+(P.lvl-1)*.018),side=R()*4|0;
+  const elite=!boss&&k===2;E.push({k,boss,elite,realm,r:boss?48+realm*2:(elite?r*1.22:r),hp:elite?h*1.65:h,max:elite?h*1.65:h,spd:boss?46+Math.min(realm,9)*4.2:spd*(1+Math.min(t/500,.35))*(1+realm*.08),dmg:boss?(28+realm*3.1+(P.lvl-1)*.8):(elite?dmg*1.45:dmg*(1+realm*.16)),n:boss?6+Math.min(realm,9): n,c,xp:boss?30+realm*8:(elite?xp+realm+4:xp+realm),cd:2,
+    x:side<2?R()*W:side==2?-30:W+30,y:side>1?R()*H:side?H+30:-30,atk:boss?2.0-realm*.12:2,phase:R()*6.28,attackStep:0,beamSpin:0,dashT:0,dashVX:0,dashVY:0});
+  if(boss)bosses++;
+}
+
+function makeObstacles(realm){
+  obstacles=[];const kinds=['ruined pillar','ice spire','ancient stump','war barricade','void monolith','storm obelisk','gear tower','coral fang','mirror shard','star crystal'];
+  const count=Math.max(7,Math.min(12,Math.floor(W*H/85000)));
+  for(let i=0;i<count;i++){let x,y,tries=0;do{x=45+R()*(W-90);y=115+R()*Math.max(80,H-170);tries++}while(tries<35&&Math.hypot(x-W/2,y-H/2)<115);obstacles.push({x,y,r:realm===1?17+R()*10:realm===2?18+R()*8:realm>=5?17+R()*13:15+R()*11,kind:realm,phase:R()*6.28})}
+}
+function obstacleHit(x,y,r=0){return obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<o.r+r+3)}
+function shoot(list,x,y,a,v,extra){list.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:2.2,...extra})}
+function bossBeam(e,angle,length,width,spin,life=1.8,warmup=.48,kind='laser'){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,warmup+.10)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({beam:true,bossHazard:true,bossRef:e,angle,length,width,spin,life,maxLife:life,warmup:warning,kind,dmg:28,x:e.x,y:e.y})}
+// Boss arena hazards. These helpers are required by the realm-specific boss attacks.
+function bossZone(x,y,r,warmup,life,kind,dmg){if(F.length<90){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,(Number(warmup)||.3)+.12)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({zone:true,bossHazard:true,x,y,r,warmup:warning,life,maxLife:life,kind,dmg:Math.max(24,Number(dmg)||30)})}}
+function bossWall(x,y,vx,vy,length,width,life,kind,dmg){if(F.length<90){const warning=Math.max(.80,.88-Math.max(0,(P.lvl-1)*.015))+(P.lvl>=3?.3:0);F.push({wall:true,bossHazard:true,x,y,vx,vy,length,width,life,maxLife:life,warmup:warning,kind,dmg:Math.max(24,Number(dmg)||30)})}}
+function segDist(px,py,x1,y1,x2,y2){const vx=x2-x1,vy=y2-y1,wx=px-x1,wy=py-y1,t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/(vx*vx+vy*vy||1)));return Math.hypot(px-(x1+t*vx),py-(y1+t*vy))}
+function update(dt){
+  t+=dt;calm+=dt;P.inv-=dt;P.hp=Math.min(P.max,P.hp+P.regen*dt);
+  // adaptive director
+  if(calm>6&&P.hp>P.max*.6)pressure=Math.min(1.9,pressure+dt*.03);
+  if(P.hp<P.max*.3)pressure=Math.max(.8,pressure-dt*.02);
+  const activeRealm=realmOf(P.lvl);if(activeRealm!==lastRealm){lastRealm=activeRealm;makeObstacles(activeRealm)}
+  let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  if(controlMode==='gyro'){const smooth=1-Math.exp(-dt*8.5);gyroMove.x+=(gyroTarget.x-gyroMove.x)*smooth;gyroMove.y+=(gyroTarget.y-gyroMove.y)*smooth;dx=gyroMove.x;dy=gyroMove.y;}else if(drag){dx=(drag.x-drag.sx)/40;dy=(drag.y-drag.sy)/40}
+  const m=Math.max(1,Math.hypot(dx,dy));
+  const oldX=P.x,oldY=P.y;let nx=P.x+dx/m*P.spd*dt,ny=P.y+dy/m*P.spd*dt;
+  if(nx < -14)nx=W+14;else if(nx>W+14)nx=-14;if(ny < -14)ny=H+14;else if(ny>H+14)ny=-14;
+  // Soft circle resolution: push out of rocks instead of snapping back to the old position.
+  // This keeps movement responsive and lets the player slide along obstacle edges.
+  for(const o of obstacles){let ox=nx-o.x,oy=ny-o.y,min=o.r+15,d=Math.hypot(ox,oy);if(d<min){if(d<.001){ox=oldX-o.x;oy=oldY-o.y;d=Math.hypot(ox,oy)||1}const push=min-d;nx+=ox/d*push;ny+=oy/d*push;}}
+  P.x=nx;P.y=ny;
+  // Keep wraparound intact after obstacle resolution.
+  if(P.x < -14)P.x=W+14;else if(P.x>W+14)P.x=-14;if(P.y < -14)P.y=H+14;else if(P.y>H+14)P.y=-14;
+  trail.push({x:P.x,y:P.y,life:.38,max:.38});if(trail.length>30)trail.shift();
+  // Each realm has a fixed elimination target. Stop normal spawns at the target,
+  // clear remaining minions, then introduce one guardian as the stage finale.
+  const stageTarget=STAGE_GOALS[P.lvl-1].kills;
+  const normalAlive=E.some(e=>!e.boss);
+  if(!bossPhase&&P.stageKills>=stageTarget&&!normalAlive&&!bossSpawned&&E.length<MAX_ENEMIES){
+    bossPhase=true;bossSpawned=true;spawn(2,true);bossAlert=3.2;toast('⚠ GUARDIAN: '+bossName(P.lvl));beep(70,.9);
+  }
+  // Hard cap of 12 active enemies total in every stage. A kill frees one slot; spawns stop during the boss duel.
+  if(!bossPhase&&P.stageKills<stageTarget&&E.length<MAX_ENEMIES&&(spawnT-=dt)<=0){
+    spawnT=Math.max(.55,1.25-t/260)/Math.min(1.35,pressure);
+    spawn(R()*(t<25?1:t<50?2:t<80?3:4)|0);
+  }
+  bossAlert=Math.max(0,bossAlert-dt);screenFlash=Math.max(0,screenFlash-dt);
+  if((P.cd-=dt)<=0&&E.length){
+    P.cd=P.rate;const e=E.reduce((a,b)=>D(P,a)<D(P,b)?a:b),a=Math.atan2(e.y-P.y,e.x-P.x);
+    for(let i=0;i<P.multi;i++){const ang=a+(i-(P.multi-1)/2)*.18+(P.shotStyle===1?(R()-.5)*.10:0);const crit=R()<(P.crit||0);shoot(B,P.x,P.y,ang,P.bulletSpeed||480,{pierce:P.pierce,hit:new Set,dmg:P.dmg*(crit?2:1),style:P.shotStyle||0,crit,heavy:!!P.heavy});}
+    beep(520,.03);
+  }
+  for(const e of E){
+    const a=Math.atan2(P.y-e.y,P.x-e.x);
+    if(e.boss){
+      // Each guardian now has a different movement pattern and arena mechanic — not a shared bullet/laser routine.
+      e.phase+=dt;e.atk-=dt;e.beamSpin+=dt*(.9+e.realm*.32);
+      const orbit=a+Math.sin(e.phase*.8)*(.35+e.realm*.08);
+      if((e.realm===3||e.realm===8)&&e.dashT>0){e.dashT-=dt;e.x+=e.dashVX*dt;e.y+=e.dashVY*dt;e.x=Math.max(e.r,Math.min(W-e.r,e.x));e.y=Math.max(e.r,Math.min(H-e.r,e.y));}
+      else {e.x+=Math.cos(orbit)*e.spd*(.32+e.realm*.035)*dt;e.y+=Math.sin(orbit)*e.spd*(.32+e.realm*.035)*dt;}
+      if(e.atk<=0){
+        // Every guardian attacks more frequently, but chooses a fresh direction/formation each time.
+        e.attackStep++;
+        if(e.realm===0){ // Cinder Colossus: irregular meteor constellation, never the same fixed player-centred grid.
+          e.atk=1.72+R()*.28;
+          const count=5+(R()*2|0),cx=Math.max(90,Math.min(W-90,P.x+(R()-.5)*Math.min(W*.34,190))),cy=Math.max(115,Math.min(H-90,P.y+(R()-.5)*Math.min(H*.30,150)));
+          for(let i=0;i<count;i++){
+            const a=R()*Math.PI*2,dist=45+R()*Math.min(W,H)*.34;
+            const x=Math.max(38,Math.min(W-38,cx+Math.cos(a)*dist)),y=Math.max(82,Math.min(H-38,cy+Math.sin(a)*dist));
+            bossZone(x,y,34+R()*17,.48+R()*.28,1.18+R()*.18,'meteor',32+e.realm*2);
+          }
+        }else if(e.realm===1){ // Glacial Warden: diagonal/vertical/horizontal moving ice barricades from any edge.
+          e.atk=1.88+R()*.22;
+          const a=[0,Math.PI/2,Math.PI,Math.PI*1.5][R()*4|0]+(R()-.5)*.72;
+          const vx=Math.cos(a),vy=Math.sin(a),speed=255+R()*95;
+          const cx=Math.max(90,Math.min(W-90,P.x+(R()-.5)*Math.min(W*.22,125))),cy=Math.max(110,Math.min(H-90,P.y+(R()-.5)*Math.min(H*.20,105)));
+          let sx=cx-vx*(W+H),sy=cy-vy*(W+H);
+          // Keep a deliberate dodge lane in the ice wall. The opening is aligned
+          // with the player's perpendicular position, so it remains reachable.
+          const px=-vy,py=vx,total=Math.min(W,H)*1.18,gap=112,segment=Math.max(70,(total-gap)/2);
+          const projected=(P.x-sx)*px+(P.y-sy)*py;
+          sx+=px*projected;sy+=py*projected;
+          for(const side of [-1,1])bossWall(sx+px*side*(gap/2+segment/2),sy+py*side*(gap/2+segment/2),vx*speed,vy*speed,segment,32+R()*8,3.1,'icewall',34);
+          if(R()<.28){const a2=a+(R()<.5?-.45:.45);bossWall(cx-Math.cos(a2)*(W+H),cy-Math.sin(a2)*(W+H),Math.cos(a2)*speed*.86,Math.sin(a2)*speed*.86,Math.min(W,H)*.62,20,2.5,'icewall',28)}
+        }else if(e.realm===2){ // Thornheart Beast: a thorn cage blooms around a shifting target, unlike meteors or ice walls.
+          e.atk=1.88+R()*.22;
+          const tx=Math.max(85,Math.min(W-85,P.x+(R()-.5)*Math.min(W*.22,120))),ty=Math.max(115,Math.min(H-85,P.y+(R()-.5)*Math.min(H*.20,100)));
+          const spokes=4+(R()*2|0),rotation=R()*Math.PI*2;
+          for(let i=0;i<spokes;i++){
+            const a=rotation+i*Math.PI*2/spokes;
+            const sx=tx+Math.cos(a)*Math.min(W,H)*.30,sy=ty+Math.sin(a)*Math.min(W,H)*.30;
+            bossWall(sx,sy,-Math.cos(a)*(185+R()*35),-Math.sin(a)*(185+R()*35),Math.min(W,H)*.27,17+R()*4,1.9,'roots',31);
+          }
+          bossZone(tx,ty,36,.72,1.25,'roots',32);
+        }else if(e.realm===3){ // Bloodforged Tyrant: varied angled charge with a broad delayed slash zone.
+          e.atk=1.78+R()*.18;
+          const base=Math.atan2(P.y-e.y,P.x-e.x),a=base+(R()-.5)*.9,dx=Math.cos(a),dy=Math.sin(a),d=Math.hypot(P.x-e.x,P.y-e.y);
+          e.dashVX=dx*(820+R()*100);e.dashVY=dy*(820+R()*100);e.dashT=.62;
+          bossZone(Math.max(35,Math.min(W-35,e.x+dx*Math.min(155,d*.55))),Math.max(75,Math.min(H-35,e.y+dy*Math.min(155,d*.55))),62+R()*22,.2,.82,'slash',40);
+          burst(e.x,e.y,'#ff536a',14,175);
+        }else if(e.realm===4){ // Null Emperor: alternating off-centre singularities and multi-pulse collapse zones.
+          e.atk=1.68+R()*.18;
+          const tx=Math.max(65,Math.min(W-65,P.x+(R()-.5)*Math.min(W*.26,145))),ty=Math.max(100,Math.min(H-65,P.y+(R()-.5)*Math.min(H*.23,120)));
+          F.push({vortex:true,bossHazard:true,x:tx,y:ty,r:Math.min(W,H)*(.32+R()*.08),life:2.75,maxLife:2.75,warmup:Math.max(.40,.48-Math.max(0,(P.lvl-1)*.01))+.4+(P.lvl>=3?.3:0),kind:'singularity',dmg:48});
+          if(e.attackStep%2===0){const ox=Math.max(55,Math.min(W-55,P.x+(R()-.5)*Math.min(W*.30,165))),oy=Math.max(90,Math.min(H-55,P.y+(R()-.5)*Math.min(H*.26,135)));bossZone(ox,oy,48,.9,1.55,'singularity',42);}
+        }else if(e.realm===5){ // Tempest Archon: rotating thunder spokes and a delayed lightning cross.
+          e.atk=1.82+R()*.18;const base=e.beamSpin+(R()-.5)*.35;
+          bossBeam(e,base,Math.min(W,H)*1.35,18,1.05,1.15,.48,'thunder');
+          if(e.attackStep%2===0)bossBeam(e,base+Math.PI/2,Math.min(W,H)*1.12,13,-.85,.95,.52,'thunder');
+          const tx=Math.max(55,Math.min(W-55,P.x+(R()-.5)*110)),ty=Math.max(90,Math.min(H-55,P.y+(R()-.5)*90));bossZone(tx,ty,38,.72,1.05,'thunder',38);
+        }else if(e.realm===6){ // Iron Maelstrom: staggered rotating gear mines, never a simple projectile volley.
+          e.atk=1.78+R()*.2;const cx=W/2+(R()-.5)*W*.28,cy=H/2+(R()-.5)*H*.24,rot=e.beamSpin*.7+R();
+          for(let i=0;i<4;i++){const a=rot+i*Math.PI/2;bossZone(Math.max(45,Math.min(W-45,cx+Math.cos(a)*Math.min(W,H)*.24)),Math.max(85,Math.min(H-45,cy+Math.sin(a)*Math.min(W,H)*.24)),42,.58+i*.09,1.1,'gear',39);}
+          if(e.attackStep%2===0)bossWall(0,Math.max(110,Math.min(H-80,P.y+(R()-.5)*100)),230,0,Math.min(H*.72,360),24,2.0,'gear',36);
+        }else if(e.realm===7){ // Leviathan Prime: advancing tidal walls sweep across the arena in alternating directions.
+          e.atk=1.86+R()*.18;const horizontal=e.attackStep%2===0,dir=R()<.5?1:-1,speed=205+R()*35;
+          if(horizontal){const y=Math.max(100,Math.min(H-100,P.y+(R()-.5)*Math.min(H*.28,145)));bossWall(dir>0?-60:W+60,y,dir*speed,0,Math.min(H*.9,520),44,2.7,'tide',40);}
+          else{const x=Math.max(60,Math.min(W-60,P.x+(R()-.5)*Math.min(W*.28,145)));bossWall(x,dir>0?-60:H+60,0,dir*speed,Math.min(W*.9,520),44,2.7,'tide',40);}
+          const tx=Math.max(45,Math.min(W-45,P.x+(R()-.5)*160)),ty=Math.max(85,Math.min(H-45,P.y+(R()-.5)*120));bossZone(tx,ty,46,.85,1.25,'tide',36);
+        }else if(e.realm===8){ // Reflection King: mirrored dash feints and crossing spectral cuts.
+          e.atk=1.72+R()*.2;const dx=W-P.x,dy=H-P.y,targets=[[P.x,P.y],[dx,dy],[P.x,dy],[dx,P.y]],q=targets[e.attackStep%4];
+          const a=Math.atan2(q[1]-e.y,q[0]-e.x)+(R()-.5)*.5;e.dashVX=Math.cos(a)*760;e.dashVY=Math.sin(a)*760;e.dashT=.52;
+          bossBeam(e,a+Math.PI/2,Math.min(W,H)*1.15,17,.55,1.0,.55,'mirror');
+          bossZone(Math.max(45,Math.min(W-45,q[0])),Math.max(85,Math.min(H-45,q[1])),42,.82,1.15,'mirror',42);
+        }else{ // Nova Devourer: starfall constellation followed by a central expanding collapse.
+          e.atk=1.68+R()*.18;const cx=Math.max(85,Math.min(W-85,P.x+(R()-.5)*W*.32)),cy=Math.max(110,Math.min(H-85,P.y+(R()-.5)*H*.28));
+          for(let i=0;i<6;i++){const a=e.beamSpin+i*Math.PI/3,dist=Math.min(W,H)*(.18+.12*(i%2));bossZone(Math.max(35,Math.min(W-35,cx+Math.cos(a)*dist)),Math.max(80,Math.min(H-35,cy+Math.sin(a)*dist)),31+R()*10,.62+i*.055,1.18,'starfall',42);}
+          F.push({vortex:true,bossHazard:true,x:W/2,y:H/2,r:Math.min(W,H)*.25,life:2.2,maxLife:2.2,warmup:1.05,kind:'singularity',dmg:48});
+          bossBeam(e,e.beamSpin,Math.min(W,H)*1.25,15,.72,1.15,.62,'starfall');
+        }
+        e.atk=Math.max(1.2,e.atk*(1-Math.min(.12,(P.lvl-1)*.009)));
+      }
+    }else{
+      // Every realm gives its ordinary enemies a different movement language
+      // and a different ranged attack. Enemy count remains capped at 12.
+      e.phase+=dt*(1.4+e.realm*.12);
+      const d=D(P,e),sideX=-Math.sin(a),sideY=Math.cos(a);
+      let vx=Math.cos(a),vy=Math.sin(a),speed=1,retreat=false;
+      if(e.realm===0){ // Ashen: direct hunters; ember casters fire single bolts.
+        speed=e.k===1?1.18:1;
+        retreat=e.k===3&&d<190;
+      }else if(e.realm===1){ // Frost: skaters weave sideways; frost casters fan three shards.
+        vx+=sideX*Math.sin(e.phase*2.1)*.62;vy+=sideY*Math.sin(e.phase*2.1)*.62;speed=e.k===1?1.12:.88;
+        retreat=e.k===3&&d<205;
+      }else if(e.realm===2){ // Verdant: flankers circle, thorn spitters keep their distance.
+        vx+=sideX*(d<260?1.05:-.55);vy+=sideY*(d<260?1.05:-.55);speed=e.k===1?1.05:.86;retreat=e.k===3&&d<245;
+      }else if(e.realm===3){ // Crimson: raiders use aggressive lunges; artillery pauses before twin shots.
+        retreat=e.k===3&&d<230;
+      }else if(e.realm===4){ // Void: wraiths orbit unpredictably; void casters launch paired orbs.
+        vx+=sideX*Math.sin(e.phase*2.7)*.95;vy+=sideY*Math.sin(e.phase*2.7)*.95;speed=e.k===1?1.15:.82;retreat=e.k===3&&d<260;
+      }else if(e.realm===5){ // Storm: sparks swoop in fast arcs; storm callers fire a cross volley.
+        vx+=sideX*Math.sin(e.phase*2.4)*.72;vy+=sideY*Math.sin(e.phase*2.4)*.72;speed=e.k===1?1.34:1.04;retreat=e.k===3&&d<220;
+      }else if(e.realm===6){ // Engine: heavy gear brutes advance steadily; sentries deploy slow mines.
+        speed=e.k===2?.72:e.k===1?1.08:.92;retreat=e.k===3&&d<250;
+      }else if(e.realm===7){ // Abyss: swimmers surge in waves; deep callers launch broad tidal spreads.
+        vx+=sideX*Math.sin(e.phase*1.7)*.85;vy+=sideY*Math.sin(e.phase*1.7)*.85;speed=e.k===1?1.22:.94;retreat=e.k===3&&d<235;
+      }else if(e.realm===8){ // Mirror: shades feint sideways and mirror-casters fire paired angles.
+        vx+=sideX*Math.sin(e.phase*3.2)*1.2;vy+=sideY*Math.sin(e.phase*3.2)*1.2;speed=e.k===1?1.1:.9;retreat=e.k===3&&d<250;
+      }else{ // Starfall: star mites pulse faster as they approach; sentries release star fans.
+        speed=1.08+Math.sin(e.phase*2)*.16;retreat=e.k===3&&d<270;
+      }
+      // Enemy roles now have their own combat rhythm in every realm.
+      // Small hunters make readable lunges; flankers strafe; brutes use short heavy surges.
+      if(e.k!==3){e.roleCd=(e.roleCd??(1.8+e.realm*.08))-dt;}
+      if(e.k===0&&e.roleCd<=0&&d>115&&d<310){
+        e.roleCd=Math.max(2.45,3.35-e.realm*.055);e.dashT=.20;
+        e.dashVX=Math.cos(a)*e.spd*(2.25+e.realm*.035);e.dashVY=Math.sin(a)*e.spd*(2.25+e.realm*.035);
+      }
+      if(e.k===2&&e.roleCd<=0&&d>105&&d<260){
+        e.roleCd=Math.max(3.0,4.15-e.realm*.06);e.dashT=.26;
+        e.dashVX=Math.cos(a)*e.spd*1.72;e.dashVY=Math.sin(a)*e.spd*1.72;
+      }
+      if(e.dashT>0){e.dashT=Math.max(0,e.dashT-dt);e.x+=e.dashVX*dt;e.y+=e.dashVY*dt;}
+      else if(!(e.realm===3&&e.k===0&&(e.dashT||0)>0)){
+        if(e.k===1){const orbit=Math.sin(e.phase*1.35);vx+=sideX*orbit*.38;vy+=sideY*orbit*.38;}
+        const dir=retreat?-1:1;e.x+=vx*e.spd*speed*dir*dt;e.y+=vy*e.spd*speed*dir*dt;
+      }
+      if(e.k===3&&(e.cd-=dt)<=0){
+        const base=Math.atan2(P.y-e.y,P.x-e.x),vel=170+e.realm*7,damage=9+e.realm*1.25;
+        e.cd=[2.7,3.1,2.85,2.65,2.95,2.45,3.25,2.9,2.55,2.35][e.realm];
+        const fire=(ang,v=vel)=>shoot(F,e.x,e.y,ang,v,{dmg:damage,kind:['fire','iceShard','thorn','blood','voidOrb','spark','gearMine','tideShot','mirrorBolt','starShot'][e.realm]});
+        if(e.realm===1){for(let j=-1;j<=1;j++)fire(base+j*.24,vel*.9)}
+        else if(e.realm===2){fire(base,vel*.78);if(R()<.45)fire(base+(R()-.5)*.5,vel*.7)}
+        else if(e.realm===3){fire(base-.13);fire(base+.13)}
+        else if(e.realm===4){fire(base-.22,vel*.82);fire(base+.22,vel*.82)}
+        else if(e.realm===5){fire(base,vel*1.18);fire(base+Math.PI/2,vel*.88);fire(base-Math.PI/2,vel*.88)}
+        else if(e.realm===6){fire(base,vel*.62)}
+        else if(e.realm===7){for(let j=-1;j<=1;j++)fire(base+j*.34,vel*.82)}
+        else if(e.realm===8){fire(base-.3,vel*.9);fire(base+.3,vel*.9)}
+        else if(e.realm===9){for(let j=-2;j<=2;j++)fire(base+j*.18,vel*.92)}
+        else fire(base,vel);
+      }
+    }
+    if(D(P,e)<e.r+10)hurt(e.dmg);
+  }
+  // Rare weapon systems: continuous arc laser and orbiting blades.
+  if(P.laser&&E.length){const target=E.reduce((a,b)=>D(P,a)<D(P,b)?a:b);target.hp-=(P.laserDps||34)*dt; if(Math.random()<.08)burst(target.x,target.y,'#7cf6ff',2,45);}
+  if(P.orbit){for(const e of E){const d=D(P,e);if(d<48)e.hp-=22*dt;}}
+  for(const b of B){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
+  for(const b of F){if(b.beam){b.x=b.bossRef.x;b.y=b.bossRef.y;b.angle+=b.spin*dt;b.life-=dt;b.warmup-=dt}else if(b.wall){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;b.warmup-=dt}else if(b.zone){b.life-=dt;b.warmup-=dt}else if(b.vortex){b.x+=0;b.y+=0;b.life-=dt;b.warmup-=dt;const d=Math.hypot(P.x-b.x,P.y-b.y)||1;if(b.warmup<=0&&d<b.r){P.x+=(b.x-P.x)/d*95*dt;P.y+=(b.y-P.y)/d*95*dt}}else{b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}}
+  for(const b of B)for(const e of E)if(b.life>0&&e.hp>0&&!b.hit.has(e)&&D(b,e)<e.r+5){
+    b.hit.add(e);e.hp-=b.dmg||P.dmg;if(b.pierce--<=0)b.life=0;
+    if(e.hp<=0){kills++;if(!e.boss)P.stageKills++;else bossDefeated=true;G.push({x:e.x,y:e.y,v:e.xp});if(e.elite){const rareLimit=P.lvl===1?0:1;if(P.rareDropsThisStage<rareLimit&&Math.random()<.35){G.push({x:e.x,y:e.y,v:0,rare:true});P.rareDropsThisStage++;burst(e.x,e.y,'#ffd36b',28,230);floatText(e.x,e.y-34,'RARE DROP!','#ffd36b');}}burst(e.x,e.y,e.boss?'#ffbd68':e.c,e.boss?32:9,e.boss?240:130);floatText(e.x,e.y-12,e.boss?'BOSS DOWN':'+'+e.xp,e.boss?'#ffd06a':'#75f0cb');if(e.boss)toast('GUARDIAN DEFEATED');beep(260)}else if(Math.random()<.22)floatText(e.x,e.y-e.r,String(Math.ceil(P.dmg)),'#ffe09a');
+  }
+  // A defeated guardian immediately cancels every attack it left behind.
+  if(bossDefeated)F=F.filter(b=>!b.bossHazard);
+  // Centralised boss-hazard collision: all realm attack systems use the
+  // same player-radius-aware checks and a safe damage fallback.
+  for(const b of F){
+    let touching=false;
+    const pr=P.r||16;
+    if(b.beam){
+      const ca=Math.cos(b.angle),sa=Math.sin(b.angle);
+      const x1=b.x-ca*b.length/2,y1=b.y-sa*b.length/2;
+      const x2=b.x+ca*b.length/2,y2=b.y+sa*b.length/2;
+      touching=b.warmup<=0&&segDist(P.x,P.y,x1,y1,x2,y2)<=b.width/2+pr+12;
+      // Guardian attacks are cleared as soon as the guardian is defeated.
+    }else if(b.wall){
+      const a=Math.atan2(b.vy,b.vx)+Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);
+      const x1=b.x-ca*b.length/2,y1=b.y-sa*b.length/2;
+      const x2=b.x+ca*b.length/2,y2=b.y+sa*b.length/2;
+      touching=b.warmup<=0&&segDist(P.x,P.y,x1,y1,x2,y2)<=b.width/2+pr+14;
+    }else if(b.zone){
+      touching=b.warmup<=0&&b.life>0&&Math.hypot(P.x-b.x,P.y-b.y)<=b.r+pr+12;
+    }else if(b.vortex){
+      const d=Math.hypot(P.x-b.x,P.y-b.y);
+      // The visible singularity has a damaging inner core and a dangerous
+      // outer ring, so entering the visible hazard cannot be harmless.
+      touching=b.warmup<=0&&d<=Math.max(58,b.r*.42)+pr;
+    }else if(b.bossHazard){
+      touching=b.warmup<=0&&Math.hypot(P.x-b.x,P.y-b.y)<= (b.r||18)+pr+10;
+    }else if(D(P,b)<(b.kind==='laser'?24:20)){
+      touching=true;b.life=0;
+    }
+    if(touching){
+      const damage=Math.max(18,Number(b.dmg)||30);
+      hurt(damage);
+    }
+    if(!b.beam&&!b.wall&&!b.zone&&!b.vortex&&obstacleHit(b.x,b.y,5))b.life=0;
+  }
+  for(const q of G){const d=D(P,q);if(d<P.magnet){q.x+=(P.x-q.x)*dt*9;q.y+=(P.y-q.y)*dt*9}if(d<22){q.got=true;if(q.rare){rarePowerUp();}else{P.xp+=q.v;burst(q.x,q.y,'#5ef2c2',5,75);}}}
+  E=E.filter(e=>e.hp>0);B=B.filter(b=>b.life>0);F=F.filter(b=>b.life>0);G=G.filter(q=>!q.got);
+  for(const q of trail)q.life-=dt;trail=trail.filter(q=>q.life>0);
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt}particles=particles.filter(p=>p.life>0);
+  for(const f of floaters){f.y-=30*dt;f.life-=dt}floaters=floaters.filter(f=>f.life>0);
+  if(state==='play'&&bossDefeated){bossDefeated=false;if(P.lvl<10)advanceStage();else winGame();}
+  if(state==='play'&&P.xp>=P.need)powerUp();
+}
+function shape(x,y,r,n,c){g.fillStyle=c;g.beginPath();if(!n)g.arc(x,y,r,0,7);else for(let i=0;i<n;i++)g.lineTo(x+Math.cos(i*6.283/n)*r,y+Math.sin(i*6.283/n)*r);g.fill()}
+function text(s,x,y,a='left'){g.fillStyle='#f4f1ff';g.font='16px Trebuchet MS';g.textAlign=a;g.fillText(s,x,y)}
+function bar(y,f,c,label){
+  const x=12,w=W-24,h=10,r=5,p=Math.max(0,Math.min(1,f));
+  g.fillStyle='#080b18cc';g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
+  g.fillStyle='#ffffff18';g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
+  if(p>0){const grad=g.createLinearGradient(x,y,x+w*p,y);grad.addColorStop(0,c);grad.addColorStop(1,'#fff0b8');g.fillStyle=grad;g.beginPath();g.roundRect(x,y,Math.max(h,w*p),h,r);g.fill()}
+  if(label){g.font='bold 10px Trebuchet MS';g.textAlign='left';g.fillStyle='#f4f1ff';g.fillText(label,x+2,y-3)}
+}
+function draw(){
+  g.save();
+  if(settings.shake&&screenFlash>0)g.translate((R()-.5)*screenFlash*22,(R()-.5)*screenFlash*22);
+  const realm=REALMS[realmOf(P.lvl)];g.fillStyle=realm.bg;g.fillRect(0,0,W,H);
+  // Realm-specific ground grid and ambient light.
+  g.strokeStyle=realm.grid;g.lineWidth=1;g.beginPath();for(let x=0;x<W;x+=48){g.moveTo(x,0);g.lineTo(x,H)}for(let y=0;y<H;y+=48){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
+  g.globalAlpha=.22;g.strokeStyle=realm.accent;g.lineWidth=2;for(let x=36;x<W;x+=150)for(let y=130;y<H;y+=150){g.beginPath();if(realm.motif==='frost'){g.moveTo(x-10,y);g.lineTo(x+10,y);g.moveTo(x,y-10);g.lineTo(x,y+10)}else if(realm.motif==='storm'){g.moveTo(x-12,y-8);g.lineTo(x+3,y-8);g.lineTo(x-5,y+12);g.lineTo(x+12,y+12)}else if(realm.motif==='gear'){g.arc(x,y,13,0,Math.PI*2);g.arc(x,y,5,0,Math.PI*2)}else if(realm.motif==='abyss'){g.arc(x,y,13,.2,Math.PI*1.8);g.arc(x+8,y,7,Math.PI,Math.PI*2)}else if(realm.motif==='mirror'){g.moveTo(x,y-14);g.lineTo(x+12,y);g.lineTo(x,y+14);g.lineTo(x-12,y);g.closePath()}else if(realm.motif==='star'){for(let j=0;j<8;j++){const a=j*Math.PI/4;g.moveTo(x,y);g.lineTo(x+Math.cos(a)*15,y+Math.sin(a)*15)}}else if(realm.motif==='wild'){g.arc(x,y,12,0,Math.PI*2)}else if(realm.motif==='void'){g.arc(x,y,15,0,Math.PI*2);g.arc(x,y,7,0,Math.PI*2)}else{g.rect(x-9,y-9,18,18)}g.stroke()}g.globalAlpha=1;
+  const l=g.createRadialGradient(P.x,P.y,0,P.x,P.y,260);l.addColorStop(0,realm.glow);l.addColorStop(1,'#00000000');g.fillStyle=l;g.fillRect(0,0,W,H);
+  // Distinct terrain landmarks and realm-specific cover.
+  g.save();g.globalAlpha=.18;for(let i=0;i<7;i++){const x=(i*173+61)%W,y=(i*127+83)%H;g.fillStyle=realm.accent;g.strokeStyle=realm.accent;g.lineWidth=3;if(realm.motif==='ruins'){g.fillRect(x-24,y-30,48,60);g.clearRect(x-14,y-19,28,38);g.strokeRect(x-24,y-30,48,60)}else if(realm.motif==='frost'){g.beginPath();g.moveTo(x,y-34);g.lineTo(x+23,y+20);g.lineTo(x-23,y+20);g.closePath();g.stroke();g.beginPath();g.moveTo(x,y-20);g.lineTo(x,y+16);g.stroke()}else if(realm.motif==='wild'){g.beginPath();g.arc(x,y,27,0,Math.PI*2);g.fill();g.fillStyle='#102b24';g.beginPath();g.arc(x,y,13,0,Math.PI*2);g.fill()}else if(realm.motif==='citadel'){g.fillRect(x-27,y-24,54,48);g.fillRect(x-19,y-34,10,12);g.fillRect(x+9,y-34,10,12)}else{g.beginPath();g.moveTo(x,y-34);g.lineTo(x+25,y);g.lineTo(x,y+34);g.lineTo(x-25,y);g.closePath();g.stroke();g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.stroke()}}g.restore();
+  obstacles.forEach(o=>{g.save();g.translate(o.x,o.y);g.shadowColor=realm.accent;g.shadowBlur=10;g.fillStyle=realm.motif==='frost'?'#a9eaff':realm.motif==='wild'?'#397b50':realm.motif==='citadel'?'#87384a':realm.motif==='void'?'#6551a8':realm.motif==='storm'?'#267eaa':realm.motif==='gear'?'#a84d2f':realm.motif==='abyss'?'#176e77':realm.motif==='mirror'?'#8953a8':realm.motif==='star'?'#9a7935':'#66566a';g.strokeStyle=realm.accent;g.lineWidth=2;g.beginPath();if(realm.motif==='frost'){g.moveTo(0,-o.r*1.5);g.lineTo(o.r*.8,0);g.lineTo(0,o.r);g.lineTo(-o.r*.8,0)}else if(realm.motif==='wild'){g.arc(0,0,o.r,0,Math.PI*2)}else if(realm.motif==='citadel'){g.rect(-o.r,-o.r*.7,o.r*2,o.r*1.4)}else if(realm.motif==='void'||realm.motif==='mirror'||realm.motif==='star'){g.moveTo(0,-o.r*1.2);g.lineTo(o.r,o.r);g.lineTo(-o.r,o.r);if(realm.motif==='mirror'){g.moveTo(-o.r*.5,-o.r*.3);g.lineTo(o.r*.5,o.r*.3)}}else if(realm.motif==='storm'){g.moveTo(-o.r*.8,-o.r*.3);g.lineTo(o.r*.2,-o.r*.3);g.lineTo(-o.r*.2,o.r*.8);g.lineTo(o.r*.8,o.r*.1)}else if(realm.motif==='gear'){g.rect(-o.r,-o.r,o.r*2,o.r*2);g.arc(0,0,o.r*.48,0,Math.PI*2)}else if(realm.motif==='abyss'){g.moveTo(-o.r,0);g.quadraticCurveTo(0,-o.r*1.4,o.r,0);g.quadraticCurveTo(0,o.r*1.4,-o.r,0)}else{g.rect(-o.r*.8,-o.r,o.r*1.6,o.r*2)}g.closePath();g.fill();g.stroke();g.shadowBlur=0;g.fillStyle='#ffffff30';g.fillRect(-o.r*.35,-o.r*.55,o.r*.22,o.r*.35);g.restore()});
+  G.forEach(q=>{const c=q.rare?'#ffd36b':'#5ef2c2';g.shadowColor=c;g.shadowBlur=q.rare?22:12;shape(q.x,q.y,q.rare?10:5,q.rare?8:4,c);g.shadowBlur=0;if(q.rare){g.strokeStyle='#fff4c4';g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,15,0,Math.PI*2);g.stroke()}});
+  E.forEach(e=>{if(e.boss||e.elite){g.shadowColor=e.boss?REALMS[e.realm].accent:'#ffd36b';g.shadowBlur=e.boss?24:18}else{g.shadowColor=e.c;g.shadowBlur=7}
+    const motif=REALMS[e.realm].motif;g.fillStyle=e.elite?'#ffd36b':e.c;g.strokeStyle=e.elite?'#fff0b8':REALMS[e.realm].accent;g.lineWidth=e.elite?2.5:1.6;g.beginPath();
+    // Four clearly different silhouettes: hunter, skirmisher, brute and caster.
+    if(!e.boss&&!e.elite&&e.k===0){g.arc(e.x,e.y,e.r,0,Math.PI*2);}
+    else if(!e.boss&&!e.elite&&e.k===1){g.moveTo(e.x,e.y-e.r*1.35);g.lineTo(e.x+e.r*.82,e.y);g.lineTo(e.x,e.y+e.r*1.35);g.lineTo(e.x-e.r*.82,e.y);g.closePath();}
+    else if(!e.boss&&!e.elite&&e.k===2){for(let j=0;j<8;j++){const a=j*Math.PI/4-Math.PI/8,rr=e.r*(j%2?1.08:.88);g.lineTo(e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr)}}
+    else if(!e.boss&&!e.elite&&e.k===3){g.moveTo(e.x,e.y-e.r*1.2);g.quadraticCurveTo(e.x+e.r*1.15,e.y-e.r*.45,e.x+e.r*.75,e.y+e.r*.55);g.lineTo(e.x,e.y+e.r*1.15);g.lineTo(e.x-e.r*.75,e.y+e.r*.55);g.quadraticCurveTo(e.x-e.r*1.15,e.y-e.r*.45,e.x,e.y-e.r*1.2);}
+    else if(motif==='frost'){g.moveTo(e.x,e.y-e.r*1.25);g.lineTo(e.x+e.r,e.y);g.lineTo(e.x,e.y+e.r*1.25);g.lineTo(e.x-e.r,e.y)}
+    else if(motif==='wild'){for(let j=0;j<6;j++){const a=j*Math.PI/3;g.lineTo(e.x+Math.cos(a)*e.r*(j%2?0.72:1.18),e.y+Math.sin(a)*e.r*(j%2?0.72:1.18))}}
+    else if(motif==='citadel'){g.rect(e.x-e.r,e.y-e.r*.78,e.r*2,e.r*1.56)}
+    else if(motif==='void'||motif==='mirror'){g.moveTo(e.x,e.y-e.r*1.2);g.lineTo(e.x+e.r,e.y);g.lineTo(e.x,e.y+e.r*1.2);g.lineTo(e.x-e.r,e.y)}
+    else if(motif==='storm'){g.moveTo(e.x-e.r*.3,e.y-e.r);g.lineTo(e.x+e.r*.2,e.y-e.r*.2);g.lineTo(e.x+e.r,e.y-e.r*.2);g.lineTo(e.x-e.r*.1,e.y+e.r);g.lineTo(e.x+e.r*.05,e.y+e.r*.2);g.lineTo(e.x-e.r,e.y+e.r*.2)}
+    else if(motif==='gear'){for(let j=0;j<8;j++){const a=j*Math.PI/4-Math.PI/8,rr=e.r*(j%2?1.12:.82);g.lineTo(e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr)}}
+    else if(motif==='abyss'){g.moveTo(e.x-e.r,e.y);g.quadraticCurveTo(e.x,e.y-e.r*1.35,e.x+e.r,e.y);g.quadraticCurveTo(e.x,e.y+e.r*1.35,e.x-e.r,e.y)}
+    else if(motif==='star'){for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,rr=e.r*(j%2?.48:1.18);g.lineTo(e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr)}}
+    else if(e.n===0)g.arc(e.x,e.y,e.r,0,Math.PI*2);else for(let j=0;j<e.n;j++){const a=-Math.PI/2+j*Math.PI*2/e.n;g.lineTo(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r)}
+    g.closePath();g.fill();g.stroke();g.shadowBlur=0;
+    if(!e.boss&&!e.elite){g.globalAlpha=.7;g.fillStyle='#ffffff';g.beginPath();g.arc(e.x-e.r*.25,e.y-e.r*.2,Math.max(1.8,e.r*.12),0,Math.PI*2);g.arc(e.x+e.r*.25,e.y-e.r*.2,Math.max(1.8,e.r*.12),0,Math.PI*2);g.fill();g.globalAlpha=1;}
+    if(e.elite){g.strokeStyle='#fff0b8';g.lineWidth=3;g.beginPath();g.arc(e.x,e.y,e.r+7,0,Math.PI*2);g.stroke()} if(e.boss){g.fillStyle='#080b18';g.fillRect(e.x-42,e.y-64,84,7);g.fillStyle=REALMS[e.realm].accent;g.fillRect(e.x-42,e.y-64,84*Math.max(0,e.hp/e.max),7);g.strokeStyle='#ffd06a';g.strokeRect(e.x-42,e.y-64,84,7)}else if(e.hp<e.max){g.fillStyle='#080b18cc';g.fillRect(e.x-e.r,e.y-e.r-8,e.r*2,3);g.fillStyle='#ffb45d';g.fillRect(e.x-e.r,e.y-e.r-8,e.r*2*Math.max(0,e.hp/e.max),3)}});
+  B.forEach(b=>{const c=b.style===1?'#7cf6ff':b.style===2?'#ff9d45':b.style===3?'#ffe36b':realm.accent;g.save();g.shadowColor=c;g.shadowBlur=b.crit?22: b.heavy?18:11;const r=b.heavy?7: b.style===3?6: b.style===2?6:5;shape(b.x,b.y,r,b.style===1?4:b.style===2?6:b.style===3?8:0,c);if(b.style===1||b.style===3){g.strokeStyle='#ffffff';g.lineWidth=1.5;g.beginPath();g.arc(b.x,b.y,r+2,t*5,t*5+Math.PI*1.4);g.stroke()}if(b.style===2){g.globalAlpha=.45;shape(b.x-b.vx*.018,b.y-b.vy*.018,r*1.5,0,'#ff5b32')}g.restore()});F.forEach(b=>{const col=b.kind==='meteor'?'#ff6b32':b.kind==='roots'?'#8dff78':b.kind==='slash'?'#ff304f':b.kind==='icewall'||b.kind==='iceShard'?'#9beaff':b.kind==='singularity'||b.kind==='voidOrb'?'#bd8aff':b.kind==='fire'||b.kind==='blood'?'#ff9b45':b.kind==='thorn'?'#83e58a':b.kind==='spark'?'#43e6ff':b.kind==='gearMine'?'#ff793f':b.kind==='tideShot'?'#35e0d0':b.kind==='mirrorBolt'?'#e18aff':b.kind==='starShot'?'#ffd45e':'#d6a4ff';g.save();g.shadowColor=col;g.shadowBlur=18;if(b.beam){const x1=b.x-Math.cos(b.angle)*b.length/2,y1=b.y-Math.sin(b.angle)*b.length/2,x2=b.x+Math.cos(b.angle)*b.length/2,y2=b.y+Math.sin(b.angle)*b.length/2;g.globalAlpha=b.warmup>0?.25:.9;g.strokeStyle=col;g.lineWidth=b.warmup>0?2:b.width;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}else if(b.wall){const a=Math.atan2(b.vy,b.vx)+Math.PI/2;g.globalAlpha=b.warmup>0?.3:.78;g.strokeStyle=col;g.lineWidth=b.width;g.beginPath();g.moveTo(b.x-Math.cos(a)*b.length/2,b.y-Math.sin(a)*b.length/2);g.lineTo(b.x+Math.cos(a)*b.length/2,b.y+Math.sin(a)*b.length/2);g.stroke();g.strokeStyle='#fff';g.lineWidth=3;g.stroke()}else if(b.zone){g.globalAlpha=b.warmup>0?.35:.85;g.fillStyle=col;g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.arc(b.x,b.y,b.r,0,Math.PI*2);g.fill();g.globalAlpha=.9;g.beginPath();g.arc(b.x,b.y,b.r*(b.warmup>0?Math.max(.15,1-b.warmup):1),0,Math.PI*2);g.stroke();if(b.kind==='roots'&&b.warmup<=0){for(let i=0;i<8;i++){const a=i*Math.PI/4;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x+Math.cos(a)*b.r,b.y+Math.sin(a)*b.r);g.stroke()}}}else if(b.vortex){g.globalAlpha=.72;g.strokeStyle=col;g.lineWidth=5;for(let i=0;i<4;i++){g.beginPath();g.arc(b.x,b.y,b.r*(.25+i*.2),b.life*2+i,b.life*2+i+Math.PI*1.35);g.stroke()}g.fillStyle='#120820';g.beginPath();g.arc(b.x,b.y,24,0,Math.PI*2);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}else{shape(b.x,b.y,7,0,col)}g.restore()});
+  particles.forEach(p=>{g.globalAlpha=Math.max(0,p.life/p.max);shape(p.x,p.y,p.r,0,p.c)});g.globalAlpha=1;
+  floaters.forEach(f=>{g.globalAlpha=Math.min(1,f.life*2);g.fillStyle=f.color;g.font='bold 12px Trebuchet MS';g.textAlign='center';g.fillText(f.value,f.x,f.y)});g.globalAlpha=1;
+  trail.forEach(q=>{g.globalAlpha=Math.max(0,q.life/q.max)*.45;g.shadowColor=realm.accent;g.shadowBlur=15;shape(q.x,q.y,5+q.life*9,0,realm.accent)});g.globalAlpha=1;g.shadowBlur=0;
+  if(P.inv<=0||(P.inv*12|0)%2){const ri=realmOf(P.lvl);g.save();g.translate(P.x,P.y);g.rotate(t*(ri%2?-.8:.8));g.shadowColor=realm.accent;g.shadowBlur=22;g.fillStyle=realm.accent;g.strokeStyle='#fff0b8';g.lineWidth=2;g.beginPath();if(ri===0){g.moveTo(0,-15);g.quadraticCurveTo(17,-4,0,16);g.quadraticCurveTo(-17,-4,0,-15)}else if(ri===1){g.moveTo(0,-17);g.lineTo(13,0);g.lineTo(0,17);g.lineTo(-13,0);g.closePath()}else if(ri===2){g.arc(0,0,13,0,Math.PI*2);g.moveTo(-17,0);g.quadraticCurveTo(0,-9,17,0);g.quadraticCurveTo(0,9,-17,0)}else if(ri===3){g.rect(-12,-12,24,24)}else{g.moveTo(0,-18);g.lineTo(15,0);g.lineTo(0,18);g.lineTo(-15,0);g.closePath()}g.fill();g.stroke();g.rotate(-t*(ri%2?-.8:.8)*1.8);g.shadowBlur=0;shape(0,0,6,0,'#fff');g.strokeStyle=realm.accent;g.lineWidth=2;g.beginPath();g.arc(0,0,22+ri*2,0,Math.PI*2);g.stroke();g.restore()}
+  if(P.laser&&E.length){const target=E.reduce((a,b)=>D(P,a)<D(P,b)?a:b);g.save();g.globalAlpha=.82;g.shadowColor='#7cf6ff';g.shadowBlur=18;g.strokeStyle='#7cf6ff';g.lineWidth=5;g.beginPath();g.moveTo(P.x,P.y);g.lineTo(target.x,target.y);g.stroke();g.strokeStyle='#ffffff';g.lineWidth=1.5;g.stroke();g.restore();}
+  if(P.orbit){g.save();g.strokeStyle='#c6a4ff';g.shadowColor='#c6a4ff';g.shadowBlur=12;g.lineWidth=4;const phase=t*3;for(let i=0;i<2;i++){const a=phase+i*Math.PI;shape(P.x+Math.cos(a)*31,P.y+Math.sin(a)*31,6,4,'#c6a4ff')}g.restore();}
+  // Compact, legible HUD.
+  bar(18,P.hp/P.max,'#ff5d73','HP  '+Math.ceil(Math.max(0,P.hp))+' / '+Math.ceil(P.max));
+  bar(42,P.xp/P.need,'#5ef2c2','XP  '+Math.floor(P.xp)+' / '+P.need);
+  g.fillStyle='#111426dd';g.beginPath();g.roundRect(Math.max(8,W/2-100),62,200,30,10);g.fill();g.strokeStyle='#ffc24755';g.stroke();
+  g.font='bold 12px Trebuchet MS';g.fillStyle='#ffe09a';g.textAlign='center';g.fillText(REALMS[realmOf(P.lvl)].name+'  •  STAGE '+P.lvl+'/10  •  '+(t|0)+'s',W/2,81);
+  g.font='bold 11px Trebuchet MS';g.fillStyle='#d8dcef';g.textAlign='right';g.fillText('KOs '+kills+'  ·  '+(bossPhase?'GUARDIAN FIGHT':Math.max(0,STAGE_GOALS[P.lvl-1].kills-P.stageKills)+' KILLS TO GUARDIAN')+'  ·  ENEMIES '+E.length+'/'+MAX_ENEMIES,W-12,105);
+  if(bossAlert>0){g.globalAlpha=Math.min(1,bossAlert*2);g.fillStyle='#2a1026cc';g.fillRect(W/2-120,H*.22,240,38);g.strokeStyle='#ff5d9b';g.strokeRect(W/2-120,H*.22,240,38);g.fillStyle='#ffd0df';g.font='900 17px Trebuchet MS';g.textAlign='center';g.fillText(bossName(P.lvl)+' APPROACHES',W/2,H*.22+25);g.globalAlpha=1}
+  if(screenFlash>0){g.fillStyle='rgba(255,65,95,'+(screenFlash*.22)+')';g.fillRect(0,0,W,H)}
+  if(state=='ready')text(TOUCH?'Use the joystick to move. You fire automatically.':'Drag, or use WASD / arrows. You fire automatically.',W/2,H/2+60,'center');
+  g.restore();
+}
+let last=0;
+function loop(now){
+  const dt=Math.min((now-last)/1000,.033);last=now;
+  if(state=='ready'&&(drag&&D(drag,{x:drag.sx,y:drag.sy})>5||Object.values(keys).some(Boolean))){state='play';gameplay(true)}
+  if(state=='play')update(dt);
+  const kx=drag?drag.x-drag.sx:0,ky=drag?drag.y-drag.sy:0,k=Math.min(1,40/(Math.hypot(kx,ky)||1));
+  if(controlMode==='gyro'){knob.style.transform='translate(0px,0px)';}else knob.style.transform=`translate(${kx*k}px,${ky*k}px)`;
+  if((infoTick-=dt)<=0){infoTick=.18;const box=document.getElementById('fieldInfo');if(box&&P)box.innerHTML='<b>FIELD INTEL · '+REALMS[realmOf(P.lvl)].name+'</b>LEVEL '+P.lvl+' · POWER '+(P.multi+P.pierce+save.dmg)+'<br>STAGE KILLS '+P.stageKills+'/'+STAGE_GOALS[P.lvl-1].kills+'<br>ELIMINATIONS '+kills+'<br>'+(bossPhase?'GUARDIAN ACTIVE':'ENEMIES '+E.length+'/'+MAX_ENEMIES)+'<br>SURVIVED '+(t|0)+'s<br>COVER NODES '+obstacles.length;}
+  draw();requestAnimationFrame(loop);
+}
+function applyGyroAngles(beta,gamma){
+  if(!Number.isFinite(beta)||!Number.isFinite(gamma))return;
+  gyroEventSeen=true;gyroLastEvent=performance.now();gyroRaw={beta,gamma};
+  if(controlMode!=='gyro')return;
+  if(!gyroReady){gyroZero={beta,gamma};gyroReady=true;gyroTarget={x:0,y:0};return;}
+  const rawX=gamma-gyroZero.gamma,rawY=beta-gyroZero.beta;
+  const dead=1.8,range=27/gyroSensitivity;
+  const axis=v=>{const a=Math.abs(v);if(a<dead)return 0;const n=Math.min(1,(a-dead)/range);return Math.sign(v)*n*n*(3-2*n)};
+  gyroTarget={x:axis(rawX),y:axis(rawY)};
+}
+function handleOrientation(e){applyGyroAngles(e.beta,e.gamma);}
+function handleMotion(e){
+  // Fallback for browsers/devices that emit DeviceMotion but omit DeviceOrientation.
+  if(gyroLastEvent && performance.now()-gyroLastEvent<1200)return;
+  const a=e.accelerationIncludingGravity;if(!a)return;
+  const x=a.x,y=a.y,z=a.z;if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return;
+  const beta=Math.atan2(-x,Math.sqrt(y*y+z*z))*180/Math.PI;
+  const gamma=Math.atan2(y,z)*180/Math.PI;
+  applyGyroAngles(beta,gamma);
+}
+addEventListener('deviceorientation',handleOrientation,{passive:true});
+addEventListener('deviceorientationabsolute',handleOrientation,{passive:true});
+addEventListener('devicemotion',handleMotion,{passive:true});
+addEventListener('keydown',e=>{if(/Arrow|Space/.test(e.code))e.preventDefault();wake();if(/Arrow|Key[WASD]/.test(e.code))keys[e.code]=true});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{keys={};drag=null;gyroMove={x:0,y:0};});
+const grab=(e,sx,sy)=>{wake();if(controlMode==='gyro')return;drag={id:e.pointerId,sx,sy,x:e.clientX,y:e.clientY}};
+C.addEventListener('pointerdown',e=>{if(!TOUCH)grab(e,e.clientX,e.clientY);else wake()});
+pad.addEventListener('pointerdown',e=>{if(controlMode==='gyro')return;if(e.target==swap||drag)return;const r=stick.getBoundingClientRect();grab(e,r.x+r.width/2,r.y+r.height/2)});
+addEventListener('pointermove',e=>{if(drag&&drag.id==e.pointerId){drag.x=e.clientX;drag.y=e.clientY}});
+const drop=e=>{if(drag&&drag.id==e.pointerId)drag=null};
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+swap.onclick=()=>{save.right=!save.right;store();size()};
+if(controlMode==='gyro')pad.classList.add('gyro');
+pauseBtn.onclick=pauseGame;
+addEventListener('keydown',e=>{if(e.code==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resume()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pauseGame()});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('resize',()=>{size();if(P){P.x=Math.min(P.x,W);P.y=Math.min(P.y,H)}});
+(async()=>{
+  try{if(window.CrazyGames&&window.CrazyGames.SDK){await window.CrazyGames.SDK.init();if(CrazyGames.SDK.environment!=='disabled')sdk=CrazyGames.SDK}}catch(e){console.warn('CrazyGames SDK unavailable; using local save.',e)}
+  load();size();start();showTitle();requestAnimationFrame(loop);
+})();
+</script></body></html>
