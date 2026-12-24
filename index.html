@@ -333,7 +333,7 @@ function update(dt){
   const stageTarget=STAGE_GOALS[P.lvl-1].kills;
   const normalAlive=E.some(e=>!e.boss);
   if(!bossPhase&&P.stageKills>=stageTarget&&!normalAlive&&!bossSpawned&&E.length<MAX_ENEMIES){
-    bossPhase=true;bossSpawned=true;bossArena={x:P.x,y:P.y,r:Math.min(W,H)*.58};spawn(2,true);bossAlert=3.2;toast('⚠ GUARDIAN: '+bossName(P.lvl));beep(70,.9);
+    bossPhase=true;bossSpawned=true;P.x=W/2;P.y=H/2;bossArena={x:W/2,y:H/2,r:Math.min(W,H)*.58};spawn(2,true);bossAlert=3.2;toast('⚠ GUARDIAN: '+bossName(P.lvl));beep(70,.9);
   }
   // Hard cap of 12 active enemies total in every stage. A kill frees one slot; spawns stop during the boss duel.
   if(!bossPhase&&P.stageKills<stageTarget&&E.length<MAX_ENEMIES&&(spawnT-=dt)<=0){
