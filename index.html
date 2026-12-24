@@ -533,9 +533,11 @@ function update(dt){
       touching=b.warmup<=0&&b.life>0&&Math.hypot(P.x-b.x,P.y-b.y)<=b.r+pr+12;
     }else if(b.vortex){
       const d=Math.hypot(P.x-b.x,P.y-b.y);
-      // The visible singularity has a damaging inner core and a dangerous
-      // outer ring, so entering the visible hazard cannot be harmless.
-      touching=b.warmup<=0&&d<=Math.max(58,b.r*.42)+pr;
+      // The whole visible singularity ring is an active damage field after
+      // its warning ends. The old .42 radius only damaged the tiny centre,
+      // so Stage 5 (and the final-stage singularity) could look dangerous
+      // while dealing no damage to players caught in the visible outer ring.
+      touching=b.warmup<=0&&b.life>0&&d<=Math.max(58,b.r*.90)+pr;
     }else if(b.bossHazard){
       touching=b.warmup<=0&&Math.hypot(P.x-b.x,P.y-b.y)<= (b.r||18)+pr+10;
     }else if(D(P,b)<(b.kind==='laser'?24:20)){
