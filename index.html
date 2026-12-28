@@ -262,8 +262,8 @@ function spawn(k,boss){
   const base=[[13,20,78,11,0,'#ff5d73',1],[10,13,145,9,3,'#ff9f5d',1],[24,95,50,24,4,'#e0489b',4],[15,36,62,10,4,'#a98bff',2]][k];
   const palettes=[['#ff5d73','#ff9f5d','#e0489b','#a98bff'],['#8be6ff','#c5f3ff','#5b9de8','#9ba9ff'],['#83e58a','#c0e86c','#42b88a','#b6a66b'],['#ff536a','#ff914d','#c02f62','#d47a94'],['#b68cff','#7d67e8','#e36cff','#7861b8'],['#43e6ff','#b5f6ff','#368dcb','#83baff'],['#ff793f','#ffbd4b','#c43e2e','#a85c35'],['#35e0d0','#5ba8d8','#8af4e5','#397f9b'],['#e18aff','#f5c4ff','#9c63d7','#ff78bb'],['#ffd45e','#fff0a6','#ff9d43','#a98cff']];
   const [r,hp,spd,dmg,n,,xp]=base,c=palettes[realm][k];
-  const bossScale=[1,1.32,1.72,1.85,1.99,2.12,2.25,2.38,2.52,2.68][realm]*(1+(P.lvl-1)*.045);const h=boss?900*bossScale*pressure:hp*(1+t/70)*pressure*(1+realm*.115)*(1+(P.lvl-1)*.018),side=R()*4|0;
-  const elite=!boss&&k===2;E.push({k,boss,elite,realm,r:boss?48+realm*2:(elite?r*1.22:r),hp:elite?h*1.65:h,max:elite?h*1.65:h,spd:boss?46+Math.min(realm,9)*4.2:spd*(1+Math.min(t/500,.35))*(1+realm*.08),dmg:boss?(28+realm*3.1+(P.lvl-1)*.8):(elite?dmg*1.45:dmg*(1+realm*.16)),n:boss?6+Math.min(realm,9): n,c,xp:boss?30+realm*8:(elite?xp+realm+4:xp+realm),cd:2,
+  const bossScale=[1,1.32,1.72,1.85,1.99,2.12,2.25,2.38,2.52,2.68][realm]*(1+(P.lvl-1)*.045);const lateBossBulk=boss&&realm>=5?(1+(realm-4)*.43+Math.min(1.65,(P.powerRank||0)*.065)+Math.max(0,(P.dmg-10)/72)):1;const h=boss?900*bossScale*pressure*lateBossBulk:hp*(1+t/70)*pressure*(1+realm*.115)*(1+(P.lvl-1)*.018),side=R()*4|0;
+  const elite=!boss&&k===2;E.push({k,boss,elite,realm,r:boss?48+realm*2:(elite?r*1.22:r),hp:elite?h*1.65:h,max:elite?h*1.65:h,spd:boss?(46+Math.min(realm,9)*4.2)*(realm>=5?1+(realm-4)*.07:1):spd*(1+Math.min(t/500,.35))*(1+realm*.08),dmg:boss?(28+realm*3.1+(P.lvl-1)*.8)*(realm>=5?1+(realm-4)*.23+Math.min(.85,(P.powerRank||0)*.035):1):(elite?dmg*1.45:dmg*(1+realm*.16)),n:boss?6+Math.min(realm,9): n,c,xp:boss?30+realm*8:(elite?xp+realm+4:xp+realm),cd:2,
     x:side<2?R()*W:side==2?-30:W+30,y:side>1?R()*H:side?H+30:-30,atk:boss?2.0-realm*.12:2,phase:R()*6.28,attackStep:0,beamSpin:0,dashT:0,dashVX:0,dashVY:0});
   if(boss)bosses++;
 }
@@ -293,10 +293,11 @@ function makeObstacles(realm){
 }
 function obstacleHit(x,y,r=0){return obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<o.r+r+3)}
 function shoot(list,x,y,a,v,extra){list.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:2.2,...extra})}
-function bossBeam(e,angle,length,width,spin,life=1.8,warmup=.48,kind='laser'){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,warmup+.10)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({beam:true,bossHazard:true,bossRef:e,angle,length,width,spin,life,maxLife:life,warmup:warning,kind,dmg:28,x:e.x,y:e.y})}
+function bossDamageScale(){return P.lvl>=6?1+(P.lvl-5)*.21+Math.min(.9,(P.powerRank||0)*.035):1}
+function bossBeam(e,angle,length,width,spin,life=1.8,warmup=.48,kind='laser'){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,warmup+.10)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({beam:true,bossHazard:true,bossRef:e,angle,length,width,spin,life,maxLife:life,warmup:warning,kind,dmg:28*bossDamageScale(),x:e.x,y:e.y})}
 // Boss arena hazards. These helpers are required by the realm-specific boss attacks.
-function bossZone(x,y,r,warmup,life,kind,dmg){if(F.length<90){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,(Number(warmup)||.3)+.12)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({zone:true,bossHazard:true,x,y,r,warmup:warning,life,maxLife:life,kind,dmg:Math.max(24,Number(dmg)||30)})}}
-function bossWall(x,y,vx,vy,length,width,life,kind,dmg){if(F.length<90){const warning=Math.max(.80,.88-Math.max(0,(P.lvl-1)*.015))+(P.lvl>=3?.3:0);F.push({wall:true,bossHazard:true,x,y,vx,vy,length,width,life,maxLife:life,warmup:warning,kind,dmg:Math.max(24,Number(dmg)||30)})}}
+function bossZone(x,y,r,warmup,life,kind,dmg){if(F.length<90){const stageTighten=Math.max(0,(P.lvl-1)*.015);const warning=Math.max(.40,Math.min(.48,(Number(warmup)||.3)+.12)-stageTighten)+.4+(P.lvl>=3?.3:0);F.push({zone:true,bossHazard:true,x,y,r,warmup:warning,life,maxLife:life,kind,dmg:Math.max(24,Number(dmg)||30)*bossDamageScale()})}}
+function bossWall(x,y,vx,vy,length,width,life,kind,dmg){if(F.length<90){const warning=Math.max(.80,.88-Math.max(0,(P.lvl-1)*.015))+(P.lvl>=3?.3:0);F.push({wall:true,bossHazard:true,x,y,vx,vy,length,width,life,maxLife:life,warmup:warning,kind,dmg:Math.max(24,Number(dmg)||30)*bossDamageScale()})}}
 function segDist(px,py,x1,y1,x2,y2){const vx=x2-x1,vy=y2-y1,wx=px-x1,wy=py-y1,t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/(vx*vx+vy*vy||1)));return Math.hypot(px-(x1+t*vx),py-(y1+t*vy))}
 function update(dt){
   t+=dt;calm+=dt;P.inv-=dt;P.hp=Math.min(P.max,P.hp+P.regen*dt);
@@ -365,19 +366,17 @@ function update(dt){
             const x=Math.max(38,Math.min(W-38,cx+Math.cos(a)*dist)),y=Math.max(82,Math.min(H-38,cy+Math.sin(a)*dist));
             bossZone(x,y,34+R()*17,.48+R()*.28,1.18+R()*.18,'meteor',32+e.realm*2);
           }
-        }else if(e.realm===1){ // Glacial Warden: diagonal/vertical/horizontal moving ice barricades from any edge.
-          e.atk=1.88+R()*.22;
-          const a=[0,Math.PI/2,Math.PI,Math.PI*1.5][R()*4|0]+(R()-.5)*.72;
-          const vx=Math.cos(a),vy=Math.sin(a),speed=255+R()*95;
-          const cx=Math.max(90,Math.min(W-90,P.x+(R()-.5)*Math.min(W*.22,125))),cy=Math.max(110,Math.min(H-90,P.y+(R()-.5)*Math.min(H*.20,105)));
-          let sx=cx-vx*(W+H),sy=cy-vy*(W+H);
-          // Keep a deliberate dodge lane in the ice wall. The opening is aligned
-          // with the player's perpendicular position, so it remains reachable.
-          const px=-vy,py=vx,total=Math.min(W,H)*1.18,gap=112,segment=Math.max(70,(total-gap)/2);
-          const projected=(P.x-sx)*px+(P.y-sy)*py;
-          sx+=px*projected;sy+=py*projected;
-          for(const side of [-1,1])bossWall(sx+px*side*(gap/2+segment/2),sy+py*side*(gap/2+segment/2),vx*speed,vy*speed,segment,32+R()*8,3.1,'icewall',34);
-          if(R()<.28){const a2=a+(R()<.5?-.45:.45);bossWall(cx-Math.cos(a2)*(W+H),cy-Math.sin(a2)*(W+H),Math.cos(a2)*speed*.86,Math.sin(a2)*speed*.86,Math.min(W,H)*.62,20,2.5,'icewall',28)}
+        }else if(e.realm===1){ // Glacial Warden: a full-screen ice barricade sweeps completely across the arena.
+          e.atk=2.05+R()*.24;
+          const a=[0,Math.PI/2,Math.PI,Math.PI*1.5][R()*4|0]+(R()-.5)*.58;
+          const dx=Math.cos(a),dy=Math.sin(a),px=-dy,py=dx,speed=285+R()*55;
+          const corners=[[0,0],[W,0],[W,H],[0,H]],along=corners.map(q=>q[0]*dx+q[1]*dy),across=corners.map(q=>q[0]*px+q[1]*py);
+          const minAlong=Math.min(...along),maxAlong=Math.max(...along),minAcross=Math.min(...across),maxAcross=Math.max(...across);
+          const gap=126,playerAcross=Math.max(minAcross+gap/2+18,Math.min(maxAcross-gap/2-18,P.x*px+P.y*py));
+          const startAlong=minAlong-85,travel=maxAlong-minAlong+170,wallLife=travel/speed+2.0;
+          // Two long segments form one continuous moving wall with a visible, reachable gap.
+          const segments=[[minAcross,(playerAcross-gap/2)],[(playerAcross+gap/2),maxAcross]];
+          for(const [lo,hi] of segments){const len=hi-lo;if(len>38){const mid=(lo+hi)/2;bossWall(dx*startAlong+px*mid,dy*startAlong+py*mid,dx*speed,dy*speed,len,35+R()*5,wallLife,'icewall',38)}}
         }else if(e.realm===2){ // Thornheart Beast: a thorn cage blooms around a shifting target, unlike meteors or ice walls.
           e.atk=1.88+R()*.22;
           const tx=Math.max(85,Math.min(W-85,P.x+(R()-.5)*Math.min(W*.22,120))),ty=Math.max(115,Math.min(H-85,P.y+(R()-.5)*Math.min(H*.20,100)));
@@ -397,32 +396,32 @@ function update(dt){
         }else if(e.realm===4){ // Null Emperor: alternating off-centre singularities and multi-pulse collapse zones.
           e.atk=1.68+R()*.18;
           const tx=Math.max(65,Math.min(W-65,P.x+(R()-.5)*Math.min(W*.26,145))),ty=Math.max(100,Math.min(H-65,P.y+(R()-.5)*Math.min(H*.23,120)));
-          F.push({vortex:true,bossHazard:true,x:tx,y:ty,r:Math.min(W,H)*(.32+R()*.08),life:2.75,maxLife:2.75,warmup:Math.max(.40,.48-Math.max(0,(P.lvl-1)*.01))+.4+(P.lvl>=3?.3:0),kind:'singularity',dmg:48});
+          F.push({vortex:true,bossHazard:true,x:tx,y:ty,r:Math.min(W,H)*(.32+R()*.08),life:2.75,maxLife:2.75,warmup:Math.max(.40,.48-Math.max(0,(P.lvl-1)*.01))+.4+(P.lvl>=3?.3:0),kind:'singularity',dmg:48*bossDamageScale()});
           if(e.attackStep%2===0){const ox=Math.max(55,Math.min(W-55,P.x+(R()-.5)*Math.min(W*.30,165))),oy=Math.max(90,Math.min(H-55,P.y+(R()-.5)*Math.min(H*.26,135)));bossZone(ox,oy,48,.9,1.55,'singularity',42);}
-        }else if(e.realm===5){ // Tempest Archon: rotating thunder spokes and a delayed lightning cross.
-          e.atk=1.82+R()*.18;const base=e.beamSpin+(R()-.5)*.35;
-          bossBeam(e,base,Math.min(W,H)*1.35,18,1.05,1.15,.48,'thunder');
-          if(e.attackStep%2===0)bossBeam(e,base+Math.PI/2,Math.min(W,H)*1.12,13,-.85,.95,.52,'thunder');
-          const tx=Math.max(55,Math.min(W-55,P.x+(R()-.5)*110)),ty=Math.max(90,Math.min(H-55,P.y+(R()-.5)*90));bossZone(tx,ty,38,.72,1.05,'thunder',38);
-        }else if(e.realm===6){ // Iron Maelstrom: staggered rotating gear mines, never a simple projectile volley.
-          e.atk=1.78+R()*.2;const cx=W/2+(R()-.5)*W*.28,cy=H/2+(R()-.5)*H*.24,rot=e.beamSpin*.7+R();
-          for(let i=0;i<4;i++){const a=rot+i*Math.PI/2;bossZone(Math.max(45,Math.min(W-45,cx+Math.cos(a)*Math.min(W,H)*.24)),Math.max(85,Math.min(H-45,cy+Math.sin(a)*Math.min(W,H)*.24)),42,.58+i*.09,1.1,'gear',39);}
-          if(e.attackStep%2===0)bossWall(0,Math.max(110,Math.min(H-80,P.y+(R()-.5)*100)),230,0,Math.min(H*.72,360),24,2.0,'gear',36);
-        }else if(e.realm===7){ // Leviathan Prime: advancing tidal walls sweep across the arena in alternating directions.
-          e.atk=1.86+R()*.18;const horizontal=e.attackStep%2===0,dir=R()<.5?1:-1,speed=205+R()*35;
-          if(horizontal){const y=Math.max(100,Math.min(H-100,P.y+(R()-.5)*Math.min(H*.28,145)));bossWall(dir>0?-60:W+60,y,dir*speed,0,Math.min(H*.9,520),44,2.7,'tide',40);}
-          else{const x=Math.max(60,Math.min(W-60,P.x+(R()-.5)*Math.min(W*.28,145)));bossWall(x,dir>0?-60:H+60,0,dir*speed,Math.min(W*.9,520),44,2.7,'tide',40);}
-          const tx=Math.max(45,Math.min(W-45,P.x+(R()-.5)*160)),ty=Math.max(85,Math.min(H-45,P.y+(R()-.5)*120));bossZone(tx,ty,46,.85,1.25,'tide',36);
-        }else if(e.realm===8){ // Reflection King: mirrored dash feints and crossing spectral cuts.
-          e.atk=1.72+R()*.2;const dx=W-P.x,dy=H-P.y,targets=[[P.x,P.y],[dx,dy],[P.x,dy],[dx,P.y]],q=targets[e.attackStep%4];
-          const a=Math.atan2(q[1]-e.y,q[0]-e.x)+(R()-.5)*.5;e.dashVX=Math.cos(a)*760;e.dashVY=Math.sin(a)*760;e.dashT=.52;
-          bossBeam(e,a+Math.PI/2,Math.min(W,H)*1.15,17,.55,1.0,.55,'mirror');
-          bossZone(Math.max(45,Math.min(W-45,q[0])),Math.max(85,Math.min(H-45,q[1])),42,.82,1.15,'mirror',42);
-        }else{ // Nova Devourer: starfall constellation followed by a central expanding collapse.
-          e.atk=1.68+R()*.18;const cx=Math.max(85,Math.min(W-85,P.x+(R()-.5)*W*.32)),cy=Math.max(110,Math.min(H-85,P.y+(R()-.5)*H*.28));
-          for(let i=0;i<6;i++){const a=e.beamSpin+i*Math.PI/3,dist=Math.min(W,H)*(.18+.12*(i%2));bossZone(Math.max(35,Math.min(W-35,cx+Math.cos(a)*dist)),Math.max(80,Math.min(H-35,cy+Math.sin(a)*dist)),31+R()*10,.62+i*.055,1.18,'starfall',42);}
-          F.push({vortex:true,bossHazard:true,x:W/2,y:H/2,r:Math.min(W,H)*.25,life:2.2,maxLife:2.2,warmup:1.05,kind:'singularity',dmg:48});
-          bossBeam(e,e.beamSpin,Math.min(W,H)*1.25,15,.72,1.15,.62,'starfall');
+        }else if(e.realm===5){ // Tempest Archon: rotating storm blades, delayed forked lightning and a moving safe pocket.
+          e.atk=1.78+R()*.18;const base=e.beamSpin+(R()-.5)*.5;
+          bossBeam(e,base,Math.hypot(W,H)*1.18,22,1.22,1.35,.62,'thunder');
+          bossBeam(e,base+Math.PI*.72,Math.hypot(W,H)*.92,13,-.92,1.08,.72,'thunder');
+          const tx=Math.max(55,Math.min(W-55,P.x+(R()-.5)*W*.34)),ty=Math.max(90,Math.min(H-55,P.y+(R()-.5)*H*.3));
+          for(let i=0;i<3;i++)bossZone(Math.max(35,Math.min(W-35,tx+(R()-.5)*150)),Math.max(75,Math.min(H-35,ty+(R()-.5)*120)),30+R()*15,.72+i*.16,1.08,'lightning',42);
+        }else if(e.realm===6){ // Iron Maelstrom: rotating gear cage closes in, then a crusher sweeps across the arena.
+          e.atk=1.72+R()*.18;const rot=e.beamSpin*.9+R()*Math.PI,cx=W/2+(R()-.5)*W*.18,cy=H/2+(R()-.5)*H*.16;
+          for(let i=0;i<6;i++){const a=rot+i*Math.PI/3,rad=Math.min(W,H)*(.22+(i%2)*.13);bossZone(Math.max(42,Math.min(W-42,cx+Math.cos(a)*rad)),Math.max(85,Math.min(H-42,cy+Math.sin(a)*rad)),34+R()*10,.48+i*.11,1.28,'gear-mine',45)}
+          if(e.attackStep%2===0){const horizontal=R()<.5,dir=R()<.5?1:-1;if(horizontal){const y=Math.max(105,Math.min(H-105,P.y+(R()-.5)*120));bossWall(dir>0?-80:W+80,y,dir*310,0,Math.min(H*.86,560),40,Math.max(4,W/310+1.7),'crusher',48)}else{const x=Math.max(55,Math.min(W-55,P.x+(R()-.5)*130));bossWall(x,dir>0?-80:H+80,0,dir*310,Math.min(W*.86,560),40,Math.max(4,H/310+1.7),'crusher',48)}}
+        }else if(e.realm===7){ // Leviathan Prime: successive tidal surges arrive in alternating directions with undertow traps.
+          e.atk=1.82+R()*.18;const first=R()<.5,dir=R()<.5?1:-1,speed=250+R()*35;
+          for(let i=0;i<3;i++){const d=dir*(i%2?-1:1),delay=i*.42;if(first){const y=Math.max(95,Math.min(H-95,P.y+(R()-.5)*H*.34));bossWall(d>0?-75:W+75,y,d*speed,0,Math.min(H*.88,620),34,Math.max(4,W/speed+2.2)-delay,'tide-surge',44)}else{const x=Math.max(55,Math.min(W-55,P.x+(R()-.5)*W*.34));bossWall(x,d>0?-75:H+75,0,d*speed,Math.min(W*.88,620),34,Math.max(4,H/speed+2.2)-delay,'tide-surge',44)}}
+          const tx=Math.max(45,Math.min(W-45,P.x+(R()-.5)*W*.3)),ty=Math.max(85,Math.min(H-45,P.y+(R()-.5)*H*.28));bossZone(tx,ty,58,.88,1.45,'undertow',48);
+        }else if(e.realm===8){ // Reflection King: decoy marks, then mirrored cross-cuts from opposing diagonals.
+          e.atk=1.72+R()*.18;const qx=Math.max(55,Math.min(W-55,P.x+(R()-.5)*W*.42)),qy=Math.max(90,Math.min(H-55,P.y+(R()-.5)*H*.36));
+          const mirrorX=W-qx,mirrorY=H-qy;bossZone(qx,qy,44,.88,1.12,'mirror-decoy',46);bossZone(mirrorX,mirrorY,44,.98,1.12,'mirror-decoy',46);
+          const a1=Math.atan2(qy-e.y,qx-e.x)+(R()-.5)*.22;bossBeam(e,a1,Math.hypot(W,H)*1.3,19,.48,1.18,.78,'mirror-cut');bossBeam(e,a1+Math.PI/2,Math.hypot(W,H)*1.1,13,-.62,1.05,.92,'mirror-cut');
+          if(e.attackStep%2===0){e.dashVX=Math.cos(a1)*900;e.dashVY=Math.sin(a1)*900;e.dashT=.48;}
+        }else{ // Nova Devourer: roaming starfall spiral, expanding collapse ring and a final sweeping beam.
+          e.atk=1.62+R()*.16;const cx=Math.max(75,Math.min(W-75,P.x+(R()-.5)*W*.34)),cy=Math.max(95,Math.min(H-75,P.y+(R()-.5)*H*.3)),rot=e.beamSpin*1.25+R();
+          for(let i=0;i<8;i++){const a=rot+i*Math.PI/4,rad=Math.min(W,H)*(.12+.045*i);bossZone(Math.max(32,Math.min(W-32,cx+Math.cos(a)*rad)),Math.max(78,Math.min(H-32,cy+Math.sin(a)*rad)),27+R()*11,.52+i*.075,1.22,'starfall',48)}
+          F.push({vortex:true,bossHazard:true,x:cx,y:cy,r:Math.min(W,H)*(.30+R()*.06),life:2.55,maxLife:2.55,warmup:1.18,kind:'event-horizon',dmg:56*bossDamageScale()});
+          bossBeam(e,rot+Math.PI/4,Math.hypot(W,H)*1.28,20,.82,1.28,.82,'nova-lance');
         }
         e.atk=Math.max(1.2,e.atk*(1-Math.min(.12,(P.lvl-1)*.009)));
       }
